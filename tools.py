@@ -5,6 +5,7 @@ Every tool returns a JSON-serialisable dict. On bad input it returns
 not in the model.
 """
 import csv
+import difflib
 import math
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -42,13 +43,46 @@ def _supplier_names() -> dict:
     return {r["supplier_id"]: r["name"] for r in _read("suppliers.csv")}
 
 
+def _to_int(x) -> int | None:
+    """Models sometimes send numbers as strings ("500") or floats (500.0). Accept both."""
+    try:
+        f = float(str(x).strip())
+    except ValueError:
+        return None
+    return int(f) if f.is_integer() else None
+
+
+def _resolve_supplier(text) -> tuple[str | None, str | None]:
+    """Accept an id (S02, s02) or a name (Beta, beta industries, Bta). Returns (sid, error)."""
+    names = _supplier_names()
+    t = str(text).strip()
+    if t.upper() in names:
+        return t.upper(), None
+    low = t.lower()
+    first_words = {sid: n.split()[0].lower() for sid, n in names.items()}
+    hits = [sid for sid, n in names.items()
+            if n.lower() == low or n.lower().startswith(low) or first_words[sid] == low] if low else []
+    if len(hits) == 1:
+        return hits[0], None
+    candidates = {n.lower(): sid for sid, n in names.items()}
+    candidates.update({w: sid for sid, w in first_words.items()})
+    close = difflib.get_close_matches(low, list(candidates), n=1, cutoff=0.6) if low else []
+    if close and not hits:
+        return candidates[close[0]], None
+    known = ", ".join(f"{sid} {n}" for sid, n in sorted(names.items()))
+    if len(hits) > 1:
+        return None, f"supplier '{text}' is ambiguous. Known: {known}"
+    return None, f"unknown supplier '{text}'. Known: {known}"
+
+
 def get_supplier_kpis(supplier_id: str, months: int = 12) -> dict:
     """On-time rate c/R with Wilson 95%, defect PPM and number of deliveries."""
+    sid, err = _resolve_supplier(supplier_id)
+    if err:
+        return {"error": err}
     names = _supplier_names()
-    sid = str(supplier_id).strip().upper()
-    if sid not in names:
-        return {"error": f"unknown supplier_id '{supplier_id}'. Known: {sorted(names)}"}
-    if not isinstance(months, int) or months <= 0:
+    months = _to_int(months)
+    if months is None or months <= 0:
         return {"error": "months must be a positive integer"}
     since = TODAY - timedelta(days=round(months * 30.4))
     rows = [r for r in _read("deliveries.csv")
@@ -77,7 +111,8 @@ def get_quotes(item: str, qty: int, need_by: str) -> dict:
     need = _parse_date(need_by)
     if need is None:
         return {"error": "need_by must be a date in YYYY-MM-DD format"}
-    if not isinstance(qty, int) or qty <= 0:
+    qty = _to_int(qty)
+    if qty is None or qty <= 0:
         return {"error": "qty must be a positive integer"}
     item = str(item).strip().upper()
     quotes = [q for q in _read("quotes.csv") if q["item"] == item]
@@ -139,7 +174,9 @@ def rank_suppliers(item: str, qty: int, need_by: str, weights: dict | None = Non
     max_ppm = max(r["defect_ppm"] for r in rows)
     for r in rows:
         s = {"price": min_price / r["unit_price"],
-             "on_time": r["on_time_rate"],
+             # Wilson lower bound, not the raw rate: 3/3 on time is 100% but only
+             # proves >= 44%. A supplier with little history cannot win on luck.
+             "on_time": r["on_time_wilson95"][0],
              "quality": 1 - r["defect_ppm"] / max_ppm if max_ppm else 1.0,
              "lead_time": min_lead / r["lead_time_days"]}
         r["scores"] = {c: round(v, 3) for c, v in s.items()}
@@ -147,30 +184,66 @@ def rank_suppliers(item: str, qty: int, need_by: str, weights: dict | None = Non
     rows.sort(key=lambda r: (-r["total_score"], r["supplier_id"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
-    return {"item": quotes["item"], "qty": qty, "need_by": quotes["need_by"],
-            "weights": {c: round(v, 3) for c, v in w.items()},
-            "ranking": rows, "rejected": quotes["rejected"]}
+    out = {"item": quotes["item"], "qty": quotes["qty"], "need_by": quotes["need_by"],
+           "weights": {c: round(v, 3) for c, v in w.items()},
+           "ranking": rows, "rejected": quotes["rejected"]}
+    low = [f"{r['supplier_id']} {r['name']}: only {r['deliveries']} deliveries, "
+           f"on-time 95% interval {r['on_time_wilson95']} - not enough data to call it reliable"
+           for r in rows if r["low_data_warning"]]
+    if low:
+        out["warnings"] = low
+    return out
 
 
-def draft_purchase_order(supplier_id: str, item: str, qty: int, reason: str) -> dict:
+def draft_purchase_order(supplier_id: str, item: str, qty: int, reason: str,
+                         need_by: str | None = None) -> dict:
     """WRITE action: append a draft PO to data/purchase_orders.csv.
-    The app must call this only after the user clicks 'Approve'."""
-    names = _supplier_names()
-    sid = str(supplier_id).strip().upper()
-    if sid not in names:
-        return {"error": f"unknown supplier_id '{supplier_id}'"}
-    if not isinstance(qty, int) or qty <= 0:
+    The app must call this only after the user clicks 'Approve'.
+    Refuses a supplier whose quote for the item is expired, has MOQ above qty,
+    or (if need_by is given) cannot deliver in time."""
+    sid, err = _resolve_supplier(supplier_id)
+    if err:
+        return {"error": err}
+    qty = _to_int(qty)
+    if qty is None or qty <= 0:
         return {"error": "qty must be a positive integer"}
+    item = str(item).strip().upper()
+    if need_by is not None:
+        check = get_quotes(item, qty, need_by)
+        if "error" in check:
+            return check
+        valid = [q for q in check["valid"] if q["supplier_id"] == sid]
+        rejected = [q for q in check["rejected"] if q["supplier_id"] == sid]
+    else:
+        valid, rejected = [], []
+        for q in _read("quotes.csv"):
+            if q["supplier_id"] != sid or q["item"] != item:
+                continue
+            reasons = []
+            if _parse_date(q["valid_until"]) < TODAY:
+                reasons.append(f"quote expired on {q['valid_until']}")
+            if int(q["moq"]) > qty:
+                reasons.append(f"MOQ {q['moq']} is larger than qty {qty}")
+            (rejected if reasons else valid).append({**q, "reasons": reasons})
+    if not valid:
+        if rejected:
+            return {"error": f"cannot draft an order from {sid} for {item}: "
+                             + "; ".join(rejected[0]["reasons"])}
+        return {"error": f"{sid} has no quote for {item}"}
+
     path = DATA / "purchase_orders.csv"
-    new = not path.exists()
+    existing = 0
+    if path.exists():
+        with open(path, encoding="utf-8") as f:
+            existing = max(sum(1 for _ in f) - 1, 0)      # minus the header row
+    draft_id = f"DRAFT-{existing + 1:04d}"
     with open(path, "a", newline="", encoding="utf-8") as f:
         wr = csv.writer(f)
-        if new:
+        if existing == 0 and not path.stat().st_size:
             wr.writerow(["draft_id", "created", "supplier_id", "item", "qty", "reason"])
-        draft_id = f"DRAFT-{sum(1 for _ in open(path, encoding='utf-8')):04d}"
-        wr.writerow([draft_id, TODAY.isoformat(), sid, str(item).upper(), qty, reason])
+        wr.writerow([draft_id, TODAY.isoformat(), sid, item, qty, reason])
     return {"status": "draft created", "draft_id": draft_id, "supplier_id": sid,
-            "item": str(item).upper(), "qty": qty}
+            "item": item, "qty": qty}
 
 
 FUNCTIONS = {f.__name__: f for f in
