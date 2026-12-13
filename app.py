@@ -10,6 +10,7 @@
 """
 import json
 import os
+import re
 from datetime import timedelta
 
 import altair as alt
@@ -118,33 +119,56 @@ tab_chat, tab_rank, tab_drafts = st.tabs(["💬 שיחה עם הסוכן", "📊
 
 
 # ------------------------------------------------------------------ תצוגת תוצאות כלים
+def _fmt(x, digits=None) -> str:
+    """מחרוזת לתצוגה: תא ריק במקום None, מספר שלם בלי נקודה עשרונית."""
+    if x is None or (isinstance(x, float) and pd.isna(x)):
+        return ""
+    if digits is None:
+        return f"{int(x):,}" if float(x).is_integer() else f"{x:,}"
+    return f"{x:,.{digits}f}"
+
+
+REASON_HE = [  # הכלים מחזירים סיבות באנגלית (למודל). בממשק מציגים אותן בעברית.
+    (r"quote expired on (\S+)", r"ההצעה פגה ב-\1"),
+    (r"MOQ (\d+) is larger than qty (\d+)", r"כמות מינימום \1 גדולה מהכמות \2"),
+    (r"earliest arrival (\S+) is after need_by (\S+)", r"יגיע לכל המוקדם ב-\1, אחרי התאריך הנדרש \2"),
+]
+
+
+def reason_he(text: str) -> str:
+    for pat, rep in REASON_HE:
+        text = re.sub(pat, rep, text)
+    return text
+
+
 def ranking_table(result: dict) -> pd.DataFrame:
+    """כל התאים הם מחרוזות: כך לא מופיע None ולא 40.000 במקום 40."""
     rows = []
     for r in result.get("ranking", []):
         lo, hi = r["on_time_wilson95"]
         rows.append({
-            "דירוג": r["rank"], "ספק": f"{r['supplier_id']} {r['name']}",
-            "מחיר ליחידה": r["unit_price"], "סה\"כ": r["total_price"],
-            "זמן אספקה (ימים)": r["lead_time_days"], "אספקות": r["deliveries"],
+            "דירוג": _fmt(r["rank"]), "ספק": f"{r['supplier_id']} {r['name']}",
+            "מחיר ליחידה": _fmt(r["unit_price"], 2), "סה\"כ": _fmt(r["total_price"], 0),
+            "זמן אספקה (ימים)": _fmt(r["lead_time_days"]), "אספקות": _fmt(r["deliveries"]),
             "בזמן": f"{r['on_time_rate']:.0%}", "רווח וילסון 95%": f"{lo:.0%}–{hi:.0%}",
-            "PPM פגומים": r["defect_ppm"],
-            **{f"ציון {CRITERIA_HE[c]}": r["scores"][c] for c in tools.CRITERIA},
-            "ציון כולל": r["total_score"],
+            "PPM פגומים": _fmt(r["defect_ppm"]),
+            **{f"ציון {CRITERIA_HE[c]}": _fmt(r["scores"][c], 3) for c in tools.CRITERIA},
+            "ציון כולל": _fmt(r["total_score"], 3),
             "הערה": "⚠️ מעט נתונים" if r["low_data_warning"] else "",
         })
     for r in result.get("rejected", []):
-        rows.append({"דירוג": None, "ספק": f"{r['supplier_id']} {r['name']}",
-                     "מחיר ליחידה": r["unit_price"], "סה\"כ": r["total_price"],
-                     "זמן אספקה (ימים)": r["lead_time_days"],
-                     "הערה": "נפסל: " + "; ".join(r["reasons"])})
-    return pd.DataFrame(rows)
+        rows.append({"דירוג": "", "ספק": f"{r['supplier_id']} {r['name']}",
+                     "מחיר ליחידה": _fmt(r.get("unit_price"), 2), "סה\"כ": _fmt(r.get("total_price"), 0),
+                     "זמן אספקה (ימים)": _fmt(r.get("lead_time_days")),
+                     "הערה": "נפסל: " + "; ".join(reason_he(x) for x in r["reasons"])})
+    return pd.DataFrame(rows).fillna("")
 
 
 def style_rejected(df: pd.DataFrame):
     def color(row):
-        gray = isinstance(row.get("הערה"), str) and row["הערה"].startswith("נפסל")
+        gray = row.get("הערה", "").startswith("נפסל")
         return ["color: #9e9e9e; background-color: #f5f5f5" if gray else ""] * len(row)
-    return df.style.apply(color, axis=1).format(precision=3, na_rep="")
+    return df.style.apply(color, axis=1)
 
 
 def ontime_chart(result: dict):
@@ -246,9 +270,12 @@ with tab_chat:
         history = [{"role": m["role"], "content": m["content"]}
                    for m in ss.messages if not m.get("error")]
         ss.messages.append({"role": "user", "content": question})
+        # המשקלים נשלחים לסוכן רק אם המשתמש שינה אותם. במצב ברירת המחדל השאלה זהה
+        # לשאלה בסט ההערכה, כך שהאפליקציה וההערכה מתנהגות אותו דבר.
+        default_w = {"price": 0.4, "on_time": 0.3, "quality": 0.2, "lead_time": 0.1}
         weights_note = ""
-        if weights:
-            weights_note = ("\n\n(משקלים שנבחרו בממשק, להעביר ל-rank_suppliers: "
+        if weights and any(abs(weights[c] - default_w[c]) > 1e-6 for c in default_w):
+            weights_note = ("\n\n(אם תפעיל את rank_suppliers, השתמש במשקלים שהמשתמש בחר בממשק: "
                             + json.dumps(weights) + ")")
         with st.chat_message("assistant"):
             with st.spinner("הסוכן עובד…"):
@@ -286,23 +313,28 @@ with tab_rank:
                 top = ranking[0]
                 warn = top["low_data_warning"]
                 lo, hi = top["on_time_wilson95"]
-                st.markdown(
-                    f"""<div class="rec-card{' warn' if warn else ''}">
-                    <h3>המלצה: {top['supplier_id']} {top['name']}</h3>
-                    ציון כולל {top['total_score']:.3f} · {top['unit_price']} ליחידה ({top['total_price']:,.0f} סה"כ) ·
-                    זמן אספקה {top['lead_time_days']} ימים · בזמן {top['on_time_rate']:.0%}
-                    (רווח וילסון {lo:.0%}–{hi:.0%}, {top['deliveries']} אספקות)
-                    {'<br><b>⚠️ מעט נתונים על הספק הזה. ההערכה לא אמינה.</b>' if warn else ''}
-                    </div>""",
-                    unsafe_allow_html=True,
+                # HTML בשורה אחת: שורות מוזחות בתוך markdown מוצגות כבלוק קוד
+                card = (
+                    f'<div class="rec-card{" warn" if warn else ""}">'
+                    f"<h3>המלצה: {top['supplier_id']} {top['name']}</h3>"
+                    f"ציון כולל {top['total_score']:.3f} · {top['unit_price']:.2f} ליחידה "
+                    f"({top['total_price']:,.0f} סה\"כ) · זמן אספקה {top['lead_time_days']} ימים · "
+                    f"בזמן {top['on_time_rate']:.0%} (רווח וילסון {lo:.0%}–{hi:.0%}, "
+                    f"{top['deliveries']} אספקות)"
+                    + ("<br><b>⚠️ מעט נתונים על הספק הזה. ההערכה לא אמינה.</b>" if warn else "")
+                    + "</div>"
                 )
+                st.markdown(card, unsafe_allow_html=True)
                 if len(ranking) > 1 and ranking[0]["total_score"] - ranking[1]["total_score"] < 0.02:
                     st.caption(f"שימו לב: הפער מהמקום השני ({ranking[1]['name']}) קטן מ-0.02, "
                                "ושינוי קטן במשקלים יכול להפוך את הסדר.")
             else:
                 st.warning("אין אף ספק שעומד בכל דרישות החובה.")
-            for w in result.get("warnings", []):
-                st.caption("⚠️ " + w)
+            for r in ranking:
+                if r["low_data_warning"]:
+                    lo_, hi_ = r["on_time_wilson95"]
+                    st.caption(f"⚠️ {r['supplier_id']} {r['name']}: רק {r['deliveries']} אספקות, "
+                               f"רווח וילסון {lo_:.0%}–{hi_:.0%}. אין מספיק נתונים כדי לקבוע שהוא אמין.")
             st.dataframe(style_rejected(ranking_table(result)), hide_index=True, width="stretch")
             chart = ontime_chart(result)
             if chart is not None:
