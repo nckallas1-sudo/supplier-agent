@@ -228,3 +228,6 @@ __marimo__/
 .env
 .streamlit/secrets.toml
 .DS_Store
+
+# Draft POs created by the app at runtime
+data/purchase_orders.csv
