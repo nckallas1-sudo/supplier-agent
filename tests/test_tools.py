@@ -67,10 +67,66 @@ def test_rank_no_valid_quotes():
 
 
 def test_draft_purchase_order(tmp_path, monkeypatch):
-    for name in ("suppliers.csv",):
+    for name in ("suppliers.csv", "quotes.csv"):
         (tmp_path / name).write_text((tools.DATA / name).read_text(encoding="utf-8"), encoding="utf-8")
     monkeypatch.setattr(tools, "DATA", tmp_path)
     r = tools.draft_purchase_order("S01", "P-200", 500, "best score")
     assert r["status"] == "draft created"
     assert (tmp_path / "purchase_orders.csv").exists()
     assert "error" in tools.draft_purchase_order("S01", "P-200", -5, "x")
+
+
+# ---- fixes from review of PR #1 ----
+
+def test_low_data_supplier_cannot_win_on_reliability():
+    """S07 has 3/3 on time. Scored by the Wilson lower bound (0.438) it must not rank first."""
+    r = tools.rank_suppliers("P-200", 500, "2027-01-01")
+    assert r["ranking"][0]["supplier_id"] != "S07"
+    s07 = next(x for x in r["ranking"] if x["supplier_id"] == "S07")
+    assert s07["scores"]["on_time"] == pytest.approx(0.438, abs=1e-3)
+    assert any("S07" in w for w in r["warnings"])
+
+
+def test_on_time_score_is_wilson_lower_bound():
+    r = tools.rank_suppliers("P-200", 500, "2027-01-01")
+    for x in r["ranking"]:
+        assert x["scores"]["on_time"] == x["on_time_wilson95"][0]
+
+
+@pytest.mark.parametrize("name", ["S02", "s02", "Beta", "beta industries", "Bta"])
+def test_supplier_by_name_or_id(name):
+    assert tools.get_supplier_kpis(name)["supplier_id"] == "S02"
+
+
+def test_numbers_sent_as_strings_are_accepted():
+    assert tools.get_quotes("P-200", "500", "2027-01-01")["qty"] == 500
+    assert tools.get_supplier_kpis("S01", months="6")["months"] == 6
+    assert "error" in tools.get_quotes("P-200", "five hundred", "2027-01-01")
+
+
+@pytest.fixture
+def tmp_data(tmp_path, monkeypatch):
+    for name in ("suppliers.csv", "quotes.csv"):
+        (tmp_path / name).write_text((tools.DATA / name).read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(tools, "DATA", tmp_path)
+    return tmp_path
+
+
+def test_draft_refuses_expired_quote(tmp_data):
+    r = tools.draft_purchase_order("S05", "P-200", 500, "x")
+    assert "error" in r and "expired" in r["error"]
+    assert not (tmp_data / "purchase_orders.csv").exists()
+
+
+def test_draft_refuses_moq_and_late_delivery(tmp_data):
+    assert "MOQ" in tools.draft_purchase_order("S08", "P-200", 500, "x")["error"]
+    late = tools.draft_purchase_order("S03", "P-200", 500, "x", need_by="2026-12-10")
+    assert "error" in late
+
+
+def test_draft_ids_are_sequential(tmp_data):
+    a = tools.draft_purchase_order("S01", "P-200", 500, "a")
+    b = tools.draft_purchase_order("Alpha", "P-200", 600, "b")
+    assert (a["draft_id"], b["draft_id"]) == ("DRAFT-0001", "DRAFT-0002")
+    lines = (tmp_data / "purchase_orders.csv").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3 and lines[0].startswith("draft_id")
