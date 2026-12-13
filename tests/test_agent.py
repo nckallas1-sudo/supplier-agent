@@ -27,10 +27,10 @@ def test_tool_then_answer():
     client = FakeClient([
         NS(content=None, tool_calls=[tool_call("rank_suppliers",
            {"item": "P-200", "qty": 500, "need_by": "2027-01-01"})]),
-        NS(content="S07, with a low-data caveat", tool_calls=None)])
+        NS(content="S01 is first; S07 has too few deliveries", tool_calls=None)])
     out = agent.run_agent("q", client=client, model="fake")
-    assert out["answer"].startswith("S07") and out["requests"] == 2
-    assert out["steps"][0]["result"]["ranking"][0]["supplier_id"] == "S07"
+    assert out["answer"].startswith("S01") and out["requests"] == 2
+    assert out["steps"][0]["result"]["ranking"][0]["supplier_id"] == "S01"
 
 
 def test_write_tool_is_not_executed_without_approval():
