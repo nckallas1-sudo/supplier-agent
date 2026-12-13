@@ -1,0 +1,66 @@
+"""Agent-loop tests with a fake client (no API key, no network)."""
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import agent  # noqa: E402
+
+
+def tool_call(name, args, cid="c1"):
+    fn = NS(name=name, arguments=json.dumps(args))
+    return NS(id=cid, function=fn, model_dump=lambda: {"id": cid, "type": "function",
+              "function": {"name": name, "arguments": json.dumps(args)}})
+
+
+class FakeClient:
+    def __init__(self, replies):
+        self.replies = iter(replies)
+        self.chat = NS(completions=NS(create=self._create))
+
+    def _create(self, **kw):
+        return NS(choices=[NS(message=next(self.replies))])
+
+
+def test_tool_then_answer():
+    client = FakeClient([
+        NS(content=None, tool_calls=[tool_call("rank_suppliers",
+           {"item": "P-200", "qty": 500, "need_by": "2027-01-01"})]),
+        NS(content="S01 is first; S07 has too few deliveries", tool_calls=None)])
+    out = agent.run_agent("q", client=client, model="fake")
+    assert out["answer"].startswith("S01") and out["requests"] == 2
+    assert out["steps"][0]["result"]["ranking"][0]["supplier_id"] == "S01"
+
+
+def test_write_tool_is_not_executed_without_approval():
+    client = FakeClient([
+        NS(content=None, tool_calls=[tool_call("draft_purchase_order",
+           {"supplier_id": "S01", "item": "P-200", "qty": 500, "reason": "r"})]),
+        NS(content="Please approve", tool_calls=None)])
+    out = agent.run_agent("q", client=client, model="fake")
+    assert out["pending_action"]["tool"] == "draft_purchase_order"
+    assert out["steps"][0]["result"] == {"status": "waiting for user approval"}
+
+
+def test_unknown_tool_and_bad_args_return_errors():
+    assert "error" in agent.call_tool("delete_everything", "{}")
+    assert "error" in agent.call_tool("get_quotes", "not json")
+    assert "error" in agent.call_tool("get_quotes", '{"wrong": 1}')
+
+
+def test_max_steps():
+    calls = [NS(content=None, tool_calls=[tool_call("get_supplier_kpis", {"supplier_id": "S01"})])] * 3
+    out = agent.run_agent("q", client=FakeClient(calls), model="fake", max_steps=3)
+    assert out["error"].startswith("max_steps")
+
+
+def test_is_correct_rules():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
+    from run_eval import is_correct
+    q = {"must_call": ["rank_suppliers"], "all": ["S07"], "any": [["0.44", "3 deliveries"]]}
+    good = {"error": None, "answer": "S07, but only 3 deliveries", "steps": [{"tool": "rank_suppliers"}],
+            "pending_action": None}
+    assert is_correct(q, good)[0]
+    assert not is_correct(q, {**good, "steps": []})[0]
+    assert not is_correct({"ask": True}, {**good, "answer": "S07"})[0]

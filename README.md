@@ -26,9 +26,18 @@ python -m pytest -q
 ## משתני סביבה
 | שם | משמעות |
 |---|---|
-| LLM_API_KEY | מפתח ה-API של הספק |
-| LLM_BASE_URL | כתובת ה-endpoint התואם ל-OpenAI |
-| LLM_MODEL | שם המודל |
+| GROQ_API_KEY | מפתח Groq (מתחיל ב-gsk_) |
+| GEMINI_API_KEY | מפתח Google AI Studio (מתחיל ב-AIza) |
+
+המודלים עצמם (ספק, כתובת ושם מודל) מוגדרים ב-`models.json`. החלפת מודל היא בחירה ברשימה, לא שינוי קוד.
+
+## הסוכן וההערכה
+```bash
+python agent.py "איזה ספק לבחור ל-500 יחידות P-200 עד 1.1.2027?"
+python eval/run_eval.py --model groq-gpt-oss-120b
+python eval/run_eval.py --model gemini-3.8-flash
+```
+סט הבדיקה נמצא ב-`eval/questions.json` (30 שאלות: רגילות, מקרי קצה ובלי תשובה), והתוצאות של כל ריצה נשמרות ב-`eval/results/`.
 
 ## הכלים
 | כלי | מקבל | מחזיר |
