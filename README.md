@@ -15,4 +15,28 @@
 - מפתחות API נשמרים בקובץ `.env` מקומי בלבד, והוא לא עולה ל-GitHub.
 
 ## הרצה
-יעודכן כשהאפליקציה תיבנה.
+```bash
+pip install -r requirements.txt
+python data/generate.py        # יוצר מחדש את הנתונים הסינתטיים (seed 42)
+cp .env.example .env           # וממלאים את הערכים
+python -m pytest -q
+```
+האפליקציה עצמה תתווסף בהמשך.
+
+## משתני סביבה
+| שם | משמעות |
+|---|---|
+| LLM_API_KEY | מפתח ה-API של הספק |
+| LLM_BASE_URL | כתובת ה-endpoint התואם ל-OpenAI |
+| LLM_MODEL | שם המודל |
+
+## הכלים
+| כלי | מקבל | מחזיר |
+|---|---|---|
+| get_quotes | item, qty, need_by | הצעות בתוקף, והצעות שנפסלו עם הסיבה |
+| get_supplier_kpis | supplier_id, months=12 | אחוז אספקות בזמן c/R עם רווח וילסון 95%, PPM פגומים, מספר אספקות |
+| rank_suppliers | item, qty, need_by, weights | דירוג לפי ציון משוקלל S_i = Σ w_j s_ij |
+| draft_purchase_order | supplier_id, item, qty, reason | טיוטת הזמנה (רק אחרי אישור המשתמש) |
+
+## נתונים
+סינתטיים, נוצרים ב-`data/generate.py`. מקרים שהוכנסו בכוונה: ספק זול שמאחר (S03), ספק עם 3 אספקות בלבד (S07), הצעה שפג תוקפה (S05, P-200), ו-MOQ גדול מהכמות (S08, P-200).
