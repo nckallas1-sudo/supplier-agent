@@ -125,7 +125,7 @@ def run_agent(question: str, history: list | None = None, model_key: str | None 
                 "error": "rate_limit"}
     except APIError as e:
         return {"answer": "", "steps": steps, "pending_action": None, "requests": requests,
-                "error": f"api_error: {e.__class__.__name__}"}
+                "error": f"api_error: {e.__class__.__name__}: {getattr(e, 'message', e)}"}
 
 
 def execute_pending(pending: dict) -> dict:

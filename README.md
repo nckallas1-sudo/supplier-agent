@@ -34,8 +34,8 @@ python -m pytest -q
 ## הסוכן וההערכה
 ```bash
 python agent.py "איזה ספק לבחור ל-500 יחידות P-200 עד 1.1.2027?"
-python eval/run_eval.py --model groq-llama-3.3-70b
-python eval/run_eval.py --model gemini-2.5-flash
+python eval/run_eval.py --model groq-gpt-oss-120b
+python eval/run_eval.py --model gemini-3.8-flash
 ```
 סט הבדיקה נמצא ב-`eval/questions.json` (30 שאלות: רגילות, מקרי קצה ובלי תשובה), והתוצאות של כל ריצה נשמרות ב-`eval/results/`.
 

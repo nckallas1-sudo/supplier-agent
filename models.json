@@ -1,16 +1,17 @@
 {
   "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env.",
   "models": {
-    "groq-llama-3.3-70b": {
+    "groq-gpt-oss-120b": {
       "base_url": "https://api.groq.com/openai/v1",
-      "model": "llama-3.3-70b-versatile",
+      "model": "openai/gpt-oss-120b",
       "api_key_env": "GROQ_API_KEY"
     },
-    "gemini-2.5-flash": {
+    "gemini-3.8-flash": {
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
-      "model": "gemini-2.5-flash",
+      "model": "gemini-3.8-flash",
       "api_key_env": "GEMINI_API_KEY"
     }
   },
-  "default": "groq-llama-3.3-70b"
+  "default": "groq-gpt-oss-120b",
+  "_checked": "Model IDs checked on the providers' model pages on 2026-12-13 (llama-3.3-70b-versatile was shut down by Groq on 2026-08-16)."
 }

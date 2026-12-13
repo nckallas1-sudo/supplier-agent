@@ -1,6 +1,6 @@
 """Run the test set on one model and save results.
 
-    python eval/run_eval.py --model groq-llama-3.3-70b [--sleep 4]
+    python eval/run_eval.py --model groq-gpt-oss-120b [--sleep 4]
 
 Each question runs in a fresh conversation. Results go to eval/results/<model>.csv
 and a summary (c/R overall and per type, Wilson 95%, average requests M) is printed.
