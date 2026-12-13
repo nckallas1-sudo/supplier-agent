@@ -1,0 +1,16 @@
+{
+  "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env.",
+  "models": {
+    "groq-llama-3.3-70b": {
+      "base_url": "https://api.groq.com/openai/v1",
+      "model": "llama-3.3-70b-versatile",
+      "api_key_env": "GROQ_API_KEY"
+    },
+    "gemini-2.5-flash": {
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+      "model": "gemini-2.5-flash",
+      "api_key_env": "GEMINI_API_KEY"
+    }
+  },
+  "default": "groq-llama-3.3-70b"
+}
