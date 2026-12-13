@@ -228,3 +228,6 @@ __marimo__/
 .env
 .streamlit/secrets.toml
 .DS_Store
+
+# פלט של פעולות הסוכן (טיוטות הזמנה)
+data/output/
