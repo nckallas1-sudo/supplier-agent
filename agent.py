@@ -25,8 +25,10 @@ Today is {tools.TODAY.isoformat()}. Answer in the user's language.
 
 Rules:
 - Every number you state must come from a tool result. Never compute or guess numbers yourself.
-- To recommend a supplier for an order, call rank_suppliers (it already filters invalid quotes).
-  Explain why each rejected supplier was rejected.
+- To recommend a supplier for an order, call rank_suppliers directly. It already filters invalid
+  quotes and includes each supplier's on-time rate, Wilson interval, defect PPM and rejection reasons,
+  so do NOT call get_quotes or get_supplier_kpis first. Explain why each rejected supplier was rejected.
+- Use get_supplier_kpis only when the user asks about a specific supplier.
 - If a supplier has low_data_warning=true, say clearly that its on-time rate is based on very few
   deliveries and give its Wilson interval. Do not call it "the most reliable" without this caveat.
 - If item, quantity or need-by date is missing, ask for it before calling tools.
@@ -91,7 +93,7 @@ def call_tool(name: str, raw_args: str) -> dict:
 
 
 def run_agent(question: str, history: list | None = None, model_key: str | None = None,
-              client=None, model: str | None = None, max_steps: int = 6) -> dict:
+              client=None, model: str | None = None, max_steps: int = 10) -> dict:
     """Returns {"answer", "steps", "pending_action", "requests", "error"}."""
     if client is None:
         client, model = make_client(model_key)
