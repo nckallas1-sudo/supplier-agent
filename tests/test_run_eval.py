@@ -41,3 +41,11 @@ def test_resume_stops_on_quota_and_continues(monkeypatch, tmp_path):
     rows, calls = _run(monkeypatch, tmp_path, ["--resume"], [])
     assert len(calls) == 28 and len(rows) == 30
     assert not any(r["reason"].startswith("error: rate_limit") for r in rows)
+
+
+def test_server_error_is_retried_on_resume(monkeypatch, tmp_path):
+    err = "api_error: InternalServerError: Error code: 503"
+    rows, calls = _run(monkeypatch, tmp_path, ["--resume", "--only", "n01", "n02"], [None, err])
+    assert [r["id"] for r in rows] == ["n01"]           # the 503 row is not saved as a model failure
+    rows, calls = _run(monkeypatch, tmp_path, ["--resume", "--only", "n01", "n02"], [])
+    assert len(calls) == 1 and [r["id"] for r in rows] == ["n01", "n02"]

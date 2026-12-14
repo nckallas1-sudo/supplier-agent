@@ -7,7 +7,7 @@ Each question runs in a fresh conversation. Results go to eval/results/<model>.c
 and a summary (c/R overall and per type, Wilson 95%, average requests M) is printed.
 
 --resume keeps the rows already in the CSV and runs only the questions that are
-missing or that stopped on rate_limit (a quota stop is not an answer of the model).
+missing or that stopped on rate_limit / 503 / timeout (not an answer of the model).
 After STOP_AFTER rate limits in a row the run stops and saves what it has, so it can
 be resumed the next day when the free daily quota resets.
 """
@@ -28,8 +28,13 @@ STOP_AFTER = 3  # consecutive rate_limit errors before stopping the run
 FIELDS = ["id", "type", "ok", "reason", "requests", "tools", "answer"]
 
 
+TRANSIENT = ("error: rate_limit", "InternalServerError", "Error code: 503",
+             "APIConnectionError", "APITimeoutError")
+
+
 def is_rate_limited(row: dict) -> bool:
-    return str(row["reason"]).startswith("error: rate_limit")
+    """Quota stop or provider outage (429/503/timeout): not an answer of the model."""
+    return any(t in str(row["reason"]) for t in TRANSIENT)
 
 
 def load_rows(path: Path) -> dict:
@@ -100,7 +105,7 @@ def main() -> None:
         if not (a.resume and is_rate_limited(row)):
             new[q["id"]] = row
         if streak >= STOP_AFTER:
-            print(f"stopped: {STOP_AFTER} rate limits in a row (daily quota?). Run again later with --resume.")
+            print(f"stopped: {STOP_AFTER} rate limits / server errors in a row (daily quota?). Run again later with --resume.")
             break
         time.sleep(a.sleep)
 
