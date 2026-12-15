@@ -21,7 +21,17 @@ python data/generate.py        # יוצר מחדש את הנתונים הסינ�
 cp .env.example .env           # וממלאים את הערכים
 python -m pytest -q
 ```
-האפליקציה עצמה תתווסף בהמשך.
+
+## האפליקציה
+```bash
+streamlit run app.py
+```
+
+## דמו חי (Streamlit Community Cloud)
+- האפליקציה נפרסת מ-`main`, קובץ הכניסה `app.py`, Python 3.12.
+- המפתחות לא נמצאים במאגר. בענן מדביקים אותם ב-App settings > Secrets, בפורמט של `.streamlit/secrets.toml.example`. האפליקציה מעתיקה אותם למשתני סביבה, כך שאותו קוד עובד גם מקומית עם `.env`.
+- הגרסאות ב-`requirements.txt` נעולות כדי שהדמו יתקין בדיוק את מה שנבדק.
+- טיוטות ההזמנה (`data/purchase_orders.csv`) נשמרות בדיסק זמני של השרת ונמחקות כשהאפליקציה מופעלת מחדש. זה מכוון: בדמו לא נשמר מידע.
 
 ## משתני סביבה
 | שם | משמעות |
