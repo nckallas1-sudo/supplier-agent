@@ -1,0 +1,7 @@
+# Colours of Streamlit's own widgets (buttons, sliders, inputs). The rest of the look is in ui/style.css.
+[theme]
+base = "light"
+primaryColor = "#2f7a5b"
+backgroundColor = "#faf7f1"
+secondaryBackgroundColor = "#f1ebe0"
+textColor = "#2b2a26"
