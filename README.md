@@ -28,6 +28,8 @@ streamlit run app.py
 ```
 
 ## דמו חי (Streamlit Community Cloud)
+**https://supplier-agent-ariel.streamlit.app/**
+
 - האפליקציה נפרסת מ-`main`, קובץ הכניסה `app.py`, Python 3.12.
 - המפתחות לא נמצאים במאגר. בענן מדביקים אותם ב-App settings > Secrets, בפורמט של `.streamlit/secrets.toml.example`. האפליקציה מעתיקה אותם למשתני סביבה, כך שאותו קוד עובד גם מקומית עם `.env`.
 - הגרסאות ב-`requirements.txt` נעולות כדי שהדמו יתקין בדיוק את מה שנבדק.
