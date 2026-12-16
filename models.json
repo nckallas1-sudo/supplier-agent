@@ -1,15 +1,20 @@
 {
-  "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env.",
+  "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env. timeout (seconds per request) and max_retries limit how long the app waits for a busy provider. note_he is an optional hint shown in the app while the model works.",
   "models": {
     "groq-gpt-oss-120b": {
       "base_url": "https://api.groq.com/openai/v1",
       "model": "openai/gpt-oss-120b",
-      "api_key_env": "GROQ_API_KEY"
+      "api_key_env": "GROQ_API_KEY",
+      "timeout": 60,
+      "max_retries": 1
     },
     "gemini-3.8-flash": {
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
       "model": "gemini-3.8-flash",
-      "api_key_env": "GEMINI_API_KEY"
+      "api_key_env": "GEMINI_API_KEY",
+      "timeout": 90,
+      "max_retries": 1,
+      "note_he": "Gemini בשכבה החינמית איטי: כ-20 עד 30 שניות לכל צעד"
     }
   },
   "default": "groq-gpt-oss-120b",

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>סוכן הערכת ספקים | פרויקט גמר, מודלי שפה וסוכנים ממוחשבים</title>
+  <meta name="description" content="סוכן מבוסס מודל שפה שמשווה הצעות מחיר, מדרג ספקים לפי ביצועי עבר ומכין טיוטת הזמנה רק אחרי אישור.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* אותם צבעים כמו באפליקציה (ui/style.css) */
+    :root {
+      --accent: #2f7a5b; --accent-dark: #245f47; --accent-ring: rgba(47, 122, 91, .15);
+      --text: #2b2a26; --muted: #7a756b;
+      --page-bg: #f9f6f0; --card-bg: #fffdf9; --card-border: #ece5d8; --soft-bg: #f3f8f4; --tabs-bg: #f1ebe0;
+      --warn: #d9822b; --warn-bg: #fdf4ea;
+      --radius: 20px;
+      --shadow: 0 14px 34px rgba(80, 60, 30, .10); --shadow-sm: 0 2px 10px rgba(80, 60, 30, .05);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: 'Heebo', sans-serif; color: var(--text); background: var(--page-bg);
+      line-height: 1.7; font-size: 17px; }
+    a { color: var(--accent); }
+    .ltr { direction: ltr; unicode-bidi: isolate; }
+    code { direction: ltr; unicode-bidi: isolate; font-family: ui-monospace, Consolas, monospace; font-size: .88em;
+      background: var(--tabs-bg); padding: .1em .4em; border-radius: 6px; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 1.2rem; }
+
+    /* ---------- כותרת (במבנה של עמודי פרויקט אקדמיים) ---------- */
+    .hero { text-align: center; padding: 3.5rem 0 2rem; }
+    .logo { width: 4rem; height: 4rem; margin: 0 auto 1rem; display: grid; place-items: center; font-size: 2rem;
+      background: var(--accent); border-radius: 18px; box-shadow: var(--shadow); }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; margin: 0 0 .4rem; line-height: 1.2; }
+    .subtitle { font-size: 1.2rem; color: var(--muted); margin: 0 0 1.4rem; }
+    .authors { font-size: 1.15rem; margin: 0; }
+    .authors span { margin: 0 .7rem; white-space: nowrap; }
+    .affil { color: var(--muted); margin: .3rem 0 1.6rem; }
+    .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+    .btn { display: inline-flex; align-items: center; gap: .45rem; padding: .6rem 1.3rem; border-radius: 99px;
+      background: var(--text); color: #fff; text-decoration: none; font-weight: 600; transition: transform .15s, background .15s; }
+    .btn:hover { transform: translateY(-2px); background: #000; }
+    .btn.primary { background: var(--accent); }
+    .btn.primary:hover { background: var(--accent-dark); }
+    .btn.disabled { background: #c9c2b5; cursor: not-allowed; }
+    .btn.disabled:hover { transform: none; }
+    .note { font-size: .9rem; color: var(--muted); margin-top: .9rem; }
+
+    /* ---------- סעיפים ---------- */
+    section { padding: 2.2rem 0; }
+    h2 { font-size: 1.7rem; font-weight: 800; text-align: center; margin: 0 0 1.2rem; }
+    h3 { font-size: 1.15rem; margin: 0 0 .4rem; }
+    .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+      box-shadow: var(--shadow-sm); padding: 1.4rem 1.6rem; }
+    .abstract { border-right: 5px solid var(--accent); }
+    .abstract p { margin: 0 0 .8rem; }
+    .abstract p:last-child { margin: 0; }
+
+    .placeholder { border: 2px dashed var(--warn); background: var(--warn-bg); border-radius: var(--radius);
+      padding: 2rem 1.5rem; text-align: center; color: #8a5317; }
+    .placeholder b { display: block; font-size: 1.15rem; margin-bottom: .3rem; }
+    .video { aspect-ratio: 16 / 9; display: grid; place-items: center; }
+    .video iframe { width: 100%; height: 100%; border: 0; border-radius: var(--radius); }
+
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .feature .ic { font-size: 1.6rem; }
+    .feature p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+    /* גלריית צילומי מסך */
+    .shots { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+    figure { margin: 0; }
+    figure img { width: 100%; display: block; border-radius: 14px; border: 1px solid var(--card-border);
+      box-shadow: var(--shadow); background: #fff; }
+    figcaption { text-align: center; color: var(--muted); font-size: .92rem; margin-top: .5rem; }
+
+    /* ארכיטקטורה */
+    .flow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; margin-bottom: 1.2rem; }
+    .flow .node { background: var(--soft-bg); border: 1px solid var(--card-border); border-radius: 14px;
+      padding: .5rem 1rem; font-weight: 600; text-align: center; }
+    .flow .node small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
+    .flow .arr { color: var(--accent); font-size: 1.3rem; font-weight: 800; }
+
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { text-align: right; padding: .6rem .7rem; border-bottom: 1px solid var(--card-border); vertical-align: top; }
+    th { background: var(--tabs-bg); font-weight: 700; }
+    tr:last-child td { border-bottom: 0; }
+    .table-wrap { overflow-x: auto; padding: 0; }
+    .table-wrap table { min-width: 560px; }
+
+    ul.clean { margin: 0; padding-inline-start: 1.2rem; }
+    ul.clean li { margin-bottom: .35rem; }
+
+    .formula { text-align: center; font-size: 1.15rem; margin: .8rem 0; }
+
+    footer { text-align: center; color: var(--muted); font-size: .88rem; padding: 2.5rem 1rem 3rem;
+      border-top: 1px solid var(--card-border); margin-top: 2rem; }
+    footer p { margin: .3rem 0; }
+
+    @media (max-width: 600px) {
+      body { font-size: 16px; }
+      .shots { grid-template-columns: 1fr; }
+      .card { padding: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="hero wrap">
+  <div class="logo" aria-hidden="true">📦</div>
+  <h1>סוכן הערכת ספקים</h1>
+  <p class="subtitle">סוכן מבוסס מודל שפה שבוחר ספק לפי נתונים, מסביר למה, ומכין טיוטת הזמנה רק אחרי אישור</p>
+  <p class="authors">
+    <span><a href="https://github.com/nckallas1-sudo">נתנאל כהן קלס</a></span>
+    <span><a href="https://github.com/YoavYekutiel">יואב יקותיאל</a></span>
+  </p>
+  <p class="affil">פרויקט גמר בקורס מודלי שפה וסוכנים ממוחשבים · התמחות מערכות מידע, הנדסת תעשייה וניהול · אוניברסיטת אריאל · 2027</p>
+
+  <nav class="buttons" aria-label="קישורים">
+    <a class="btn primary" href="https://supplier-agent-ariel.streamlit.app/" target="_blank" rel="noopener">🚀 לדמו החי</a>
+    <a class="btn" href="https://github.com/nckallas1-sudo/supplier-agent" target="_blank" rel="noopener">💻 הקוד ב-GitHub</a>
+    <!-- TODO: כשהדוח מוכן, לשמור אותו בשם docs/report.pdf ולהחליף את השורה הבאה ב:
+         <a class="btn" href="report.pdf" target="_blank" rel="noopener">📄 הדוח (PDF)</a> -->
+    <span class="btn disabled" title="הדוח יעלה לפני ההגשה">📄 הדוח (PDF) · בקרוב</span>
+    <a class="btn" href="#video">🎬 סרטון</a>
+  </nav>
+  <p class="note">הדמו רץ בשכבה החינמית של Streamlit Community Cloud. אחרי זמן בלי שימוש האפליקציה "נרדמת", והטעינה הראשונה יכולה לקחת עשרות שניות. זו לא תקלה.</p>
+</header>
+
+<main class="wrap">
+
+  <!-- ---------- סרטון ---------- -->
+  <section id="video">
+    <h2>סרטון הדגמה</h2>
+    <!-- TODO: כשהסרטון מוכן (3-5 דקות, למשל ב-YouTube), להחליף את כל ה-div הזה ב:
+         <div class="video card" style="padding:0"><iframe src="https://www.youtube.com/embed/VIDEO_ID" title="סרטון הדגמה" allowfullscreen></iframe></div> -->
+    <div class="video placeholder">
+      <div><b>🎬 הסרטון עוד לא צולם</b>כאן יוטמע סרטון של 3-5 דקות: הסוכן פותר משימה מההתחלה ועד הסוף, ונקודות מרכזיות מהעבודה עם AI.</div>
+    </div>
+  </section>
+
+  <!-- ---------- תקציר ---------- -->
+  <section id="abstract">
+    <h2>תקציר</h2>
+    <div class="card abstract">
+      <p><b>המשתמש:</b> קניין או מנהל רכש במפעל, שצריך להזמין כמות של פריט עד תאריך מסוים.</p>
+      <p><b>הבעיה:</b> היום משווים הצעות מחיר בגיליון, ובודקים ביצועי עבר של ספקים (איחורים ופגמים) בנפרד, אם בכלל. הספק הזול לא תמיד הכי משתלם: ספק שמאחר עולה בעצירת קו, וספק חדש עם מעט אספקות נראה מושלם רק כי אין עליו מספיק נתונים.</p>
+      <p><b>הפתרון:</b> שואלים בשפה חופשית, למשל "איזה ספק לבחור ל-500 יחידות P-200 עד 1.1.2027?". הסוכן מפעיל כלים דטרמיניסטיים שמסננים הצעות לא רלוונטיות, מחשבים מדדי ביצוע עם רווח סמך, ומדרגים לפי ציון משוקלל. מודל השפה לא מחשב כלום בעצמו: הוא בוחר איזה כלי להפעיל ומסביר את התוצאה. טיוטת הזמנה נוצרת רק אחרי שהמשתמש לוחץ "אשר".</p>
+    </div>
+  </section>
+
+  <!-- ---------- מה אפשר לעשות ---------- -->
+  <section id="features">
+    <h2>מה הסוכן יודע לעשות</h2>
+    <div class="grid">
+      <div class="card feature"><div class="ic">💬</div><h3>שיחה בשפה חופשית</h3><p>שאלות על ספק, פריט או הזמנה, עם כפתורי שאלות לדוגמה למי שנכנס בפעם הראשונה.</p></div>
+      <div class="card feature"><div class="ic">🏅</div><h3>דירוג שקוף</h3><p>שלושת הספקים המובילים בכרטיסים, וכל הספקים בטבלה. צעדי הסוכן (איזה כלי, עם מה, ומה חזר) גלויים.</p></div>
+      <div class="card feature"><div class="ic">🧭</div><h3>אשף בחירת ספק</h3><p>ארבעה צעדים: פריט, כמות ותאריך, משקלות לקריטריונים, ותוצאה. בלי לכתוב אף שאלה.</p></div>
+      <div class="card feature"><div class="ic">✋</div><h3>אישור לפני פעולה</h3><p>טיוטת הזמנה נוצרת רק אחרי לחיצה על "אשר". אפשר לבחור מודל שפה בסרגל הצד.</p></div>
+    </div>
+  </section>
+
+  <!-- ---------- צילומי מסך ---------- -->
+  <section id="screens">
+    <h2>איך זה נראה</h2>
+    <div class="shots">
+      <figure><img src="assets/1-chat-home.png" alt="מסך הפתיחה: שיחה עם כפתורי שאלות לדוגמה" loading="lazy"><figcaption>מסך הפתיחה: שאלות לדוגמה ובחירת מודל</figcaption></figure>
+      <figure><img src="assets/2-chat-answer.png" alt="תשובת הסוכן: המלצה, שלושה ספקים מובילים ובקשת אישור" loading="lazy"><figcaption>תשובה: המלצה מנומקת, דירוג, ובקשת אישור לפני טיוטה</figcaption></figure>
+      <figure><img src="assets/3-wizard.png" alt="אשף בחירת ספק בארבעה צעדים" loading="lazy"><figcaption>אשף בחירת ספק עם משקלות שהמשתמש קובע</figcaption></figure>
+      <figure><img src="assets/4-drafts.png" alt="טיוטות הזמנה שנוצרו אחרי אישור" loading="lazy"><figcaption>טיוטות ההזמנה שאושרו</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- ---------- ארכיטקטורה ---------- -->
+  <section id="architecture">
+    <h2>איך הכלי בנוי</h2>
+    <div class="card">
+      <div class="flow" aria-label="זרימה: משתמש, ממשק, לולאת סוכן, מודל, כלים, נתונים">
+        <div class="node">👤 משתמש</div><span class="arr">←</span>
+        <div class="node">ממשק<small>Streamlit</small></div><span class="arr">←</span>
+        <div class="node">לולאת הסוכן<small>agent.py</small></div><span class="arr">⇄</span>
+        <div class="node">מודל שפה<small>Groq / Gemini</small></div>
+        <span class="arr">⇄</span>
+        <div class="node">4 כלים<small>tools.py</small></div><span class="arr">←</span>
+        <div class="node">נתונים<small>3 קובצי CSV</small></div>
+      </div>
+      <ul class="clean">
+        <li><b>הלולאה:</b> שולחים למודל את הוראות המערכת, ההיסטוריה והגדרות הכלים. כשהמודל מבקש כלי, הלולאה מריצה אותו ומחזירה לו את ה-JSON. הלולאה נעצרת כשהמודל עונה בטקסט, או אחרי מספר צעדים מקסימלי.</li>
+        <li><b>החלפת מודל:</b> הספק, שם המודל ושם משתנה המפתח מוגדרים ב-<code>models.json</code>. החלפת מודל היא בחירה ברשימה, לא שינוי קוד. המפתחות נשמרים ב-Secrets ולא במאגר.</li>
+        <li><b>חישובים:</b> כל חישוב נעשה בכלים, בקוד פייתון עם בדיקות (pytest). כלי שנכשל מחזיר הודעת שגיאה, לא קורס.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="tools">
+    <h2>הכלים</h2>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>כלי</th><th>מקבל</th><th>מחזיר</th></tr></thead>
+        <tbody>
+          <tr><td><code>get_quotes</code></td><td>פריט, כמות, תאריך נדרש</td><td>הצעות בתוקף, והצעות שנפסלו עם הסיבה (פג תוקף, כמות מינימום, זמן אספקה)</td></tr>
+          <tr><td><code>get_supplier_kpis</code></td><td>ספק, מספר חודשים</td><td>אחוז אספקות בזמן עם רווח וילסון 95%, פגמים ב-PPM, מספר אספקות</td></tr>
+          <tr><td><code>rank_suppliers</code></td><td>פריט, כמות, תאריך, משקלות</td><td>דירוג לפי ציון משוקלל</td></tr>
+          <tr><td><code>draft_purchase_order</code></td><td>ספק, פריט, כמות, נימוק</td><td>טיוטת הזמנה, רק אחרי אישור המשתמש</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <h3>נוסחת הדירוג</h3>
+      <p class="formula ltr">S<sub>i</sub> = Σ<sub>j</sub> w<sub>j</sub> · s<sub>ij</sub></p>
+      <p style="margin:0">לכל ספק <i>i</i> ולכל קריטריון <i>j</i> (מחיר, אספקה בזמן, איכות, זמן אספקה) יש ציון מנורמל בין 0 ל-1, והמשקלות מסתכמים ל-1. ברירת המחדל: מחיר 0.4, אספקה בזמן 0.3, איכות 0.2, זמן אספקה 0.1. אחוז האספקה בזמן נלקח מהגבול התחתון של רווח וילסון, כך שספק עם 3 אספקות מושלמות לא עוקף ספק עם 40 אספקות טובות.</p>
+    </div>
+  </section>
+
+  <!-- ---------- נתונים ---------- -->
+  <section id="data">
+    <h2>הנתונים</h2>
+    <div class="card">
+      <p style="margin-top:0">כל הנתונים <b>סינתטיים</b>, נוצרים מחדש בסקריפט <code>data/generate.py</code> עם seed קבוע (42), כך שכל אחד מקבל בדיוק אותם נתונים. אין בפרויקט מידע אמיתי של חברה.</p>
+      <ul class="clean">
+        <li>10 ספקים, 31 הצעות מחיר, 280 אספקות היסטוריות.</li>
+        <li>מקרים שהוכנסו בכוונה: ספק זול שמאחר (S03), ספק חדש עם 3 אספקות בלבד (S07), הצעה שפג תוקפה (S05), וכמות מינימום גדולה מהכמות המבוקשת (S08).</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ---------- תוצאות ---------- -->
+  <section id="results">
+    <h2>השוואת מודלים</h2>
+    <p style="text-align:center;color:var(--muted);margin-top:-.6rem">סט בדיקה של 30 שאלות: 12 רגילות, 11 מקרי קצה ו-7 שאין להן תשובה בנתונים. הבדיקה אם תשובה נכונה נעשית בקוד.</p>
+    <!-- TODO: אחרי הרצת eval/run_eval.py לשני המודלים, להחליף את ה-div הזה בגרף
+         (שיעור הצלחה לכל מודל עם רווח וילסון 95% כקו שגיאה), בטבלת התוצאות, ובמודל שנבחר. -->
+    <div class="placeholder">
+      <b>📊 התוצאות עוד לא נמדדו</b>
+      כאן יופיע גרף של שיעור ההצלחה לכל מודל (groq-gpt-oss-120b ו-gemini-3.8-flash) עם רווח וילסון 95%, והמודל שנבחר.
+    </div>
+  </section>
+
+  <!-- ---------- עבודה עם AI ---------- -->
+  <section id="ai">
+    <h2>עבודה עם כלי AI</h2>
+    <div class="card">
+      <ul class="clean">
+        <li>הקוד נכתב בעזרת Claude Code, דרך branch ו-Pull Request לכל שינוי. <code>main</code> מוגן, וכל PR עובר review של חבר הצוות השני.</li>
+        <li>קובץ <code>CLAUDE.md</code> במאגר מגדיר לכלי ה-AI את הכללים: חישובים רק בכלים, כל שינוי בכלים מגיע עם בדיקה, ואף פעם לא מפתחות בקוד.</li>
+        <li>ה-review מצא באגים אמיתיים בקוד שה-AI כתב, למשל ספק עם 3 אספקות שדורג ראשון כי אחוז האספקות בזמן חושב בלי רווח סמך. התיקון: גבול תחתון של רווח וילסון, ובדיקה שמוודאת את זה.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>נתנאל כהן קלס ויואב יקותיאל · אוניברסיטת אריאל · <a href="https://github.com/nckallas1-sudo/supplier-agent">github.com/nckallas1-sudo/supplier-agent</a></p>
+  <p>מבנה העמוד מבוסס על התבנית <a href="https://github.com/nerfies/nerfies.github.io" target="_blank" rel="noopener">Nerfies</a>, ברישיון
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. העמוד הזה מופץ באותו רישיון.</p>
+</footer>
+
+</body>
+</html>

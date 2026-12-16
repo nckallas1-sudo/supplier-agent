@@ -54,16 +54,25 @@ ERROR_MESSAGES = {
     "rate_limit": "הגענו למגבלת הקצב של ספק המודל (שגיאה 429). חכו דקה ונסו שוב, או בחרו מודל אחר בסרגל הצד.",
     "max_steps": "הסוכן לא הגיע לתשובה סופית במספר הצעדים המותר. נסו לנסח את השאלה בצורה ממוקדת יותר.",
     "missing_key": "חסר מפתח API למודל שנבחר. הוסיפו אותו לקובץ ‎.env (מקומית) או ל-Secrets (בענן).",
+    "rate_limit_daily": "נגמרה המכסה היומית החינמית של המודל הזה (שגיאה 429). היא מתאפסת בכל יום ב-10:00 בבוקר שעון ישראל. בינתיים בחרו מודל אחר בסרגל הצד.",
+    "overloaded": "השרתים של ספק המודל עמוסים כרגע (שגיאה 503). זו תקלה זמנית אצל הספק. נסו שוב בעוד כמה דקות, או בחרו מודל אחר בסרגל הצד.",
+    "timeout": "ספק המודל לא ענה בזמן. נסו שוב, או בחרו מודל אחר בסרגל הצד.",
     "api_error": "ספק המודל החזיר שגיאה. נסו שוב בעוד רגע, או בחרו מודל אחר בסרגל הצד.",
     "unknown": "משהו השתבש בזמן הריצה. נסו שוב.",
 }
 
 
 def friendly_error(err: str) -> str:
+    if err.startswith("rate_limit_daily"):
+        return ERROR_MESSAGES["rate_limit_daily"]
     if err.startswith("rate_limit"):
         return ERROR_MESSAGES["rate_limit"]
     if err.startswith("max_steps"):
         return ERROR_MESSAGES["max_steps"]
+    if err.startswith("api_error") and ("Timeout" in err or "timed out" in err):
+        return ERROR_MESSAGES["timeout"]
+    if err.startswith("api_error") and ("503" in err or "UNAVAILABLE" in err):
+        return ERROR_MESSAGES["overloaded"]
     if err.startswith("api_error"):
         return ERROR_MESSAGES["api_error"]
     if err.startswith("Missing environment variable"):
@@ -174,7 +183,7 @@ def supplier_card(r: dict) -> str:
           <div><small>ליחידה</small><b>{r['unit_price']:.2f}</b></div>
           <div><small>אספקה</small><b>{r['lead_time_days']} ימים</b></div>
           <div><small>PPM</small><b>{_fmt(r['defect_ppm'])}</b></div></div>
-        <div class="sc-ot"><small>בזמן {rate:.0%} · וילסון {lo:.0%}–{hi:.0%} · {r['deliveries']} אספקות</small>
+        <div class="sc-ot"><small>בזמן {rate:.0%} · וילסון <bdi dir="ltr">{lo:.0%}–{hi:.0%}</bdi> · {r['deliveries']} אספקות</small>
           <div class="sc-bar"><div class="sc-fill" style="width:{rate:.0%}"></div>
           <div class="sc-range" style="right:{lo:.0%};width:{hi - lo:.0%}"></div></div></div>
         {warn}
@@ -215,7 +224,8 @@ def show_step_results(steps: list):
             c1, c2, c3, c4 = st.columns(4)
             c1.metric("ספק", res["name"])
             c2.metric("בזמן", f"{res['on_time']}/{res['deliveries']}")
-            c3.metric("רווח וילסון 95%", f"{lo:.0%}–{hi:.0%}")
+            # \u202a...\u202c: טווח משמאל לימין, אחרת בעמוד RTL הוא מוצג הפוך ("99%–84%")
+            c3.metric("רווח וילסון 95%", f"\u202a{lo:.0%}–{hi:.0%}\u202c")
             c4.metric("PPM פגומים", res["defect_ppm"] if res["defect_ppm"] is not None else "-")
     if steps:
         with st.expander(f"🔍 צעדי הסוכן ({len(steps)} קריאות לכלים)"):
@@ -397,6 +407,8 @@ with tab_chat:
         with st.chat_message(m["role"], avatar="🧑‍💼" if m["role"] == "user" else "🤖"):
             if m.get("error"):
                 st.warning(m["content"])
+                if m.get("detail"):  # הקוד הטכני, כדי שאפשר יהיה לאבחן תקלה בלי לוג השרת
+                    st.caption(f"פרטים טכניים: {m['detail'][:200]}")
             else:
                 st.markdown(m["content"])
             show_step_results(m.get("steps", []))
@@ -439,14 +451,15 @@ with tab_chat:
             weights_note = ("\n\n(אם תפעיל את rank_suppliers, השתמש במשקלים שהמשתמש בחר בממשק: "
                             + json.dumps(weights) + ")")
         with st.chat_message("assistant", avatar="🤖"):
-            with st.spinner("הסוכן עובד…"):
+            note = agent.CONFIG["models"][model_key].get("note_he", "")
+            with st.spinner("הסוכן עובד…" + (f" ({note})" if note else "")):
                 try:
                     out = agent.run_agent(question + weights_note, history=history, model_key=model_key)
                 except Exception as e:  # לא מציגים traceback למשתמש
                     out = {"answer": "", "steps": [], "pending_action": None, "error": str(e)}
         if out.get("error"):
             ss.messages.append({"role": "assistant", "error": True, "steps": out.get("steps", []),
-                                "content": friendly_error(out["error"])})
+                                "content": friendly_error(out["error"]), "detail": out["error"]})
         else:
             ss.messages.append({"role": "assistant", "content": out["answer"] or "(אין תשובה)",
                                 "steps": out.get("steps", [])})
