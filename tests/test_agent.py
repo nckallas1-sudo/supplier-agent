@@ -64,3 +64,22 @@ def test_is_correct_rules():
     assert is_correct(q, good)[0]
     assert not is_correct(q, {**good, "steps": []})[0]
     assert not is_correct({"ask": True}, {**good, "answer": "S07"})[0]
+
+
+def test_daily_quota_is_told_apart_from_per_minute_limit():
+    daily = Exception("Quota exceeded ... quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+    assert agent.classify_rate_limit(daily) == "rate_limit_daily"
+    assert agent.classify_rate_limit(Exception("Too many requests per minute")) == "rate_limit"
+
+
+def test_make_client_uses_timeout_and_retries_from_config(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setitem(agent.CONFIG["models"], "fake", {
+        "base_url": "https://example.invalid/v1", "model": "m", "api_key_env": "GROQ_API_KEY",
+        "timeout": 7, "max_retries": 0})
+    client, model = agent.make_client("fake")
+    assert model == "m" and client.timeout == 7 and client.max_retries == 0
+
+
+def test_every_model_in_config_has_a_timeout():
+    assert all(cfg.get("timeout") for cfg in agent.CONFIG["models"].values())
