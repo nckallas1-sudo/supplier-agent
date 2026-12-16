@@ -79,7 +79,16 @@ def make_client(model_key: str | None = None) -> tuple[OpenAI, str]:
     key = os.getenv(cfg["api_key_env"])
     if not key:
         raise RuntimeError(f"Missing environment variable {cfg['api_key_env']}")
-    return OpenAI(base_url=cfg["base_url"], api_key=key), cfg["model"]
+    # timeout/max_retries from models.json: without them a busy provider can keep the
+    # app on "working..." for many minutes (openai's defaults are 600 s and 2 retries).
+    return OpenAI(base_url=cfg["base_url"], api_key=key, timeout=cfg.get("timeout", 60),
+                  max_retries=cfg.get("max_retries", 2)), cfg["model"]
+
+
+def classify_rate_limit(e: Exception) -> str:
+    """429 can mean 'too many per minute' (wait a minute) or 'daily quota used up' (wait for reset)."""
+    text = str(getattr(e, "message", "") or e)
+    return "rate_limit_daily" if ("PerDay" in text or "per day" in text.lower()) else "rate_limit"
 
 
 def call_tool(name: str, raw_args: str) -> dict:
@@ -122,9 +131,9 @@ def run_agent(question: str, history: list | None = None, model_key: str | None 
                                  "content": json.dumps(result, ensure_ascii=False)})
         return {"answer": "", "steps": steps, "pending_action": pending, "requests": requests,
                 "error": "max_steps reached without a final answer"}
-    except RateLimitError:
+    except RateLimitError as e:
         return {"answer": "", "steps": steps, "pending_action": None, "requests": requests,
-                "error": "rate_limit"}
+                "error": classify_rate_limit(e)}
     except APIError as e:
         return {"answer": "", "steps": steps, "pending_action": None, "requests": requests,
                 "error": f"api_error: {e.__class__.__name__}: {getattr(e, 'message', e)}"}
