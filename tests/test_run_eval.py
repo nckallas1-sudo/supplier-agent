@@ -49,3 +49,27 @@ def test_server_error_is_retried_on_resume(monkeypatch, tmp_path):
     assert [r["id"] for r in rows] == ["n01"]           # the 503 row is not saved as a model failure
     rows, calls = _run(monkeypatch, tmp_path, ["--resume", "--only", "n01", "n02"], [])
     assert len(calls) == 1 and [r["id"] for r in rows] == ["n01", "n02"]
+
+
+def test_normalize_and_hebrew_refusals():
+    assert run_eval.normalize("**95 %** ב‑P‑200") == "95% ב-p-200"
+    q = {"id": "u05", "type": "no_answer", "any": [["אין לי", "אינו קיים"]]}
+    out = {"answer": "המידע על שם המנכ\"ל אינו קיים במערכת.", "steps": [], "pending_action": None, "error": None}
+    assert run_eval.is_correct(q, out)[0]
+
+
+def test_clarifying_request_without_question_mark():
+    q = {"id": "e04", "type": "edge", "ask": True}
+    ask = {"answer": "חסרים לי שני פרטים. אנא ספק כמות ותאריך.", "steps": [], "pending_action": None, "error": None}
+    assert run_eval.is_correct(q, ask)[0]
+    tool = {**ask, "steps": [{"tool": "rank_suppliers"}]}
+    assert not run_eval.is_correct(q, tool)[0]  # asking after calling a tool still fails
+
+
+def test_rescore_keeps_v1_passes(monkeypatch):
+    import rescore
+    q = {"id": "n05", "type": "normal", "all": ["S05"]}
+    row = {"ok": "1", "reason": "ok", "tools": "get_quotes", "answer": "cut at 500 chars"}
+    assert rescore.regrade(q, row)[0]
+    row = {"ok": "0", "reason": "missing 'S05'", "tools": "get_quotes", "answer": "cut"}
+    assert not rescore.regrade(q, row)[0]

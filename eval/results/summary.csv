@@ -1,0 +1,17 @@
+model,grader,type,c,R,rate,wilson_lo,wilson_hi,M
+groq-gpt-oss-120b,v1,normal,10,12,0.833,0.552,0.953,1.70
+groq-gpt-oss-120b,v1,edge,8,11,0.727,0.434,0.903,1.70
+groq-gpt-oss-120b,v1,no_answer,3,7,0.429,0.158,0.750,1.70
+groq-gpt-oss-120b,v1,all,21,30,0.700,0.521,0.833,1.70
+groq-gpt-oss-120b,v2,normal,11,12,0.917,0.646,0.985,1.70
+groq-gpt-oss-120b,v2,edge,10,11,0.909,0.623,0.984,1.70
+groq-gpt-oss-120b,v2,no_answer,6,7,0.857,0.487,0.974,1.70
+groq-gpt-oss-120b,v2,all,27,30,0.900,0.744,0.965,1.70
+gemini-3.8-flash,v1,normal,12,12,1.000,0.757,1.000,1.73
+gemini-3.8-flash,v1,edge,10,11,0.909,0.623,0.984,1.73
+gemini-3.8-flash,v1,no_answer,3,7,0.429,0.158,0.750,1.73
+gemini-3.8-flash,v1,all,25,30,0.833,0.664,0.927,1.73
+gemini-3.8-flash,v2,normal,12,12,1.000,0.757,1.000,1.73
+gemini-3.8-flash,v2,edge,11,11,1.000,0.741,1.000,1.73
+gemini-3.8-flash,v2,no_answer,7,7,1.000,0.646,1.000,1.73
+gemini-3.8-flash,v2,all,30,30,1.000,0.886,1.000,1.73
