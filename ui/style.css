@@ -1,0 +1,147 @@
+/* עיצוב האפליקציה. צבעי הרכיבים של Streamlit עצמו (כפתורים, מחוונים) נמצאים ב-.streamlit/config.toml.
+   כדי להחליף ערכת צבעים: לשנות את המשתנים ב-:root כאן ואת primaryColor שם. */
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap');
+
+:root {
+  --font: 'Heebo', sans-serif;
+  --accent: #2f7a5b; --accent-ring: rgba(47, 122, 91, .15); --on-accent: #fff;
+  --text: #2b2a26; --muted: #7a756b;
+  --card-bg: #fffdf9; --card-border: #ece5d8; --tabs-bg: #f1ebe0; --soft-bg: #f3f8f4;
+  --warn: #d9822b;
+  --radius: 20px;
+  --shadow: 0 14px 34px rgba(80, 60, 30, .10); --shadow-sm: 0 2px 10px rgba(80, 60, 30, .05);
+}
+
+/* ---------- RTL וגופן ---------- */
+.stApp, .stMarkdown, .stChatMessage, .stTextInput, .stSelectbox, .stNumberInput,
+.stDateInput, .stSlider, .stAlert, [data-testid="stSidebarContent"], .stTabs, label, p, li, h1, h2, h3, h4, h5 {
+  direction: rtl; text-align: right;
+}
+/* קוד, JSON והגרף נשארים משמאל לימין (אחרת שמות הספקים בגרף נחתכים) */
+code, pre, .stCode, [data-testid="stJson"], [data-testid="stVegaLiteChart"] { direction: ltr; text-align: left; }
+/* בטלפון הסרגל הסגור מקבל רוחב 0. בלי זה התוכן שלו "בורח" ונראה כפס על הדף */
+[data-testid="stSidebar"] { overflow: hidden; }
+html, body, .stApp, button, input, textarea, [data-testid="stMarkdownContainer"] { font-family: var(--font); }
+.block-container { padding-top: 3.6rem; max-width: 1250px; }
+
+/* ---------- פס עליון ---------- */
+.topbar { display: flex; align-items: center; gap: .8rem; padding: .7rem 1rem; margin-bottom: 1rem;
+  background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.tb-logo { font-size: 1.4rem; background: var(--accent); border-radius: 10px; width: 2.4rem; height: 2.4rem;
+  display: grid; place-items: center; }
+.topbar b { font-size: 1.15rem; }
+.topbar small { color: var(--muted); display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-right: auto; }
+.chips span { font-size: .8rem; padding: .25rem .7rem; border-radius: 99px; background: var(--soft-bg);
+  border: 1px solid var(--card-border); }
+
+/* ---------- לשוניות ככפתורים ---------- */
+.stTabs [role="tablist"] { gap: .4rem; background: var(--tabs-bg); padding: .35rem;
+  border-radius: calc(var(--radius) * .8); border: 1px solid var(--card-border); }
+.stTabs [role="tab"] { border-radius: calc(var(--radius) * .6); padding: .45rem 1.1rem; height: auto; }
+.stTabs [role="tab"] p { font-weight: 600; font-size: .98rem; }
+.stTabs [aria-selected="true"] { background: var(--accent); }
+.stTabs [aria-selected="true"] p { color: var(--on-accent) !important; }
+.stTabs [role="tab"]::after { display: none; }
+
+/* ---------- שיחה ---------- */
+.welcome { display: flex; flex-direction: column; gap: .25rem; background: var(--soft-bg);
+  border: 1px solid var(--card-border); border-right: 5px solid var(--accent);
+  border-radius: var(--radius); padding: 1rem 1.3rem; margin: 1rem 0 .4rem; }
+.welcome span { color: var(--muted); font-size: .93rem; }
+.examples-h { font-weight: 700; color: var(--muted); font-size: .85rem; margin: .8rem 0 .3rem; }
+[class*="st-key-ex_"] button { min-height: 7.2rem; align-items: flex-start; justify-content: flex-start;
+  text-align: right; background: var(--card-bg); border: 1px solid var(--card-border);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: .8rem .9rem; transition: all .15s; }
+[class*="st-key-ex_"] button:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: var(--shadow); }
+[class*="st-key-ex_"] button > div { width: 100%; }
+[class*="st-key-ex_"] button * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+[class*="st-key-ex_"] button p { text-align: right; font-size: .86rem; line-height: 1.4; }
+[class*="st-key-ex_"] button strong { color: var(--accent); font-size: .92rem; }
+[data-testid="stChatMessage"] { background: var(--card-bg); border: 1px solid var(--card-border);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 1rem 1.2rem; }
+.st-key-approval, .st-key-approval_wiz { background: var(--card-bg); border: 2px solid var(--warn) !important;
+  border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+[data-testid="stExpander"] details { border-radius: calc(var(--radius) * .7); }
+[data-testid="stDataFrame"] { border-radius: calc(var(--radius) * .7); overflow: hidden; }
+
+/* ---------- כרטיסי ספקים ---------- */
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .8rem; margin: .6rem 0; }
+.sc-grid.one { grid-template-columns: 1fr; }
+.sc-grid.drafts { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.sc { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+  padding: .9rem 1rem; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: .6rem; }
+.sc-top { border: 2px solid var(--accent); box-shadow: var(--shadow); }
+.sc-head { display: flex; align-items: center; gap: .6rem; }
+.sc-head > div { flex: 1; }
+.sc-head b { display: block; font-size: 1.02rem; }
+.sc-head small { color: var(--muted); }
+.sc-medal { font-size: 1.6rem; }
+.sc-score { background: var(--accent); color: var(--on-accent); font-weight: 800; border-radius: 99px;
+  padding: .15rem .6rem; font-size: .9rem; }
+.sc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.sc-stats div { background: var(--soft-bg); border-radius: 8px; padding: .35rem .5rem; }
+.sc-stats small, .sc-ot small { display: block; color: var(--muted); font-size: .74rem; }
+.sc-stats b { font-size: .95rem; }
+/* פס עמידה בזמנים: מימין לשמאל, מילוי עד האחוז בפועל, קטע כהה = רווח וילסון 95% */
+.sc-bar { position: relative; height: 8px; background: var(--tabs-bg); border-radius: 99px; margin-top: .35rem; }
+.sc-fill { position: absolute; top: 0; right: 0; height: 100%; background: var(--accent); opacity: .25; border-radius: 99px; }
+.sc-range { position: absolute; top: 0; height: 100%; background: var(--accent); opacity: .75; border-radius: 99px; }
+.sc-warn { font-size: .78rem; color: var(--warn); font-weight: 700; }
+.sc-rej { opacity: .55; filter: grayscale(1); }
+.dr .sc-stats { grid-template-columns: 2fr 1fr 1fr; }
+.dr .sc-stats b { white-space: nowrap; }
+.dr-st { background: var(--soft-bg); color: var(--accent); border: 1px solid var(--accent); border-radius: 99px;
+  padding: .1rem .6rem; font-size: .78rem; font-weight: 700; }
+.dr-reason { color: var(--muted); }
+
+/* ---------- אשף ---------- */
+[class*="st-key-step"] { background: var(--card-bg); box-shadow: var(--shadow-sm); border-radius: var(--radius); }
+[class*="st-key-wc_"] { background: var(--soft-bg); }
+.stepper { display: flex; margin: .8rem 0 1.2rem; counter-reset: s; }
+.stepper div { flex: 1; text-align: center; position: relative; color: var(--muted); font-size: .9rem; font-weight: 600; }
+.stepper div::before { counter-increment: s; content: counter(s); display: grid; place-items: center; margin: 0 auto .35rem;
+  width: 2.1rem; height: 2.1rem; border-radius: 50%; background: var(--card-bg); border: 2px solid var(--card-border);
+  color: var(--muted); font-weight: 800; position: relative; z-index: 1; }
+.stepper div::after { content: ""; position: absolute; top: 1.05rem; right: 50%; width: 100%; height: 2px; background: var(--card-border); }
+.stepper div:last-child::after { display: none; }
+.stepper div.done::before { background: var(--accent); border-color: var(--accent); color: var(--on-accent); content: "✓"; }
+.stepper div.done::after { background: var(--accent); }
+.stepper div.now { color: var(--accent); }
+.stepper div.now::before { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 5px var(--accent-ring); }
+.step-h { display: flex; align-items: center; gap: .6rem; margin: .2rem 0 .6rem; }
+.step-h span { background: var(--accent); color: var(--on-accent); border-radius: 50%; width: 1.8rem; height: 1.8rem;
+  display: grid; place-items: center; font-weight: 800; }
+.step-h b { font-size: 1.15rem; }
+.step-h small { color: var(--muted); margin-right: .3rem; }
+.wcard { text-align: center; }
+.wcard .wi { font-size: 1.8rem; }
+.wcard b { display: block; }
+.podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: .8rem; align-items: end; margin: 1.2rem 0 1rem; }
+.podium > div { display: flex; flex-direction: column; }
+.podium .sc { height: 100%; border-radius: var(--radius) var(--radius) 0 0; }
+.podium .p1 { transform: translateY(-14px); }
+.podium-base { text-align: center; font-weight: 800; color: var(--on-accent); background: var(--accent); opacity: .85;
+  border-radius: 0 0 var(--radius) var(--radius); padding: .2rem; }
+
+/* ---------- טיוטות וסרגל צד ---------- */
+.section-h { margin: 1.2rem 0 .5rem; }
+.section-h h3 { font-size: 1.2rem; font-weight: 700; margin: 0; padding: 0; }
+.section-h p { color: var(--muted); font-size: .88rem; margin: .1rem 0 0; }
+.empty { text-align: center; padding: 2.5rem 1rem; border: 2px dashed var(--card-border); border-radius: var(--radius);
+  color: var(--muted); display: flex; flex-direction: column; gap: .3rem; align-items: center; }
+.empty div { font-size: 2.6rem; }
+.empty b { color: var(--text); font-size: 1.05rem; }
+.side-brand { display: flex; gap: .7rem; align-items: center; padding: .2rem 0 1rem;
+  border-bottom: 1px solid var(--card-border); margin-bottom: .8rem; }
+.side-brand small { color: var(--muted); }
+.side-logo { font-size: 1.6rem; background: var(--accent); border-radius: 12px; width: 2.6rem; height: 2.6rem;
+  display: grid; place-items: center; }
+
+/* ---------- מסך צר (טלפון) ---------- */
+@media (max-width: 700px) {
+  .topbar { flex-wrap: wrap; }
+  .chips { margin-right: 0; }
+  .podium { grid-template-columns: 1fr; }
+  .podium .p1 { transform: none; order: -1; }
+}
