@@ -61,7 +61,7 @@
       padding: 2rem 1.5rem; text-align: center; color: #8a5317; }
     .placeholder b { display: block; font-size: 1.15rem; margin-bottom: .3rem; }
     .video { aspect-ratio: 16 / 9; display: grid; place-items: center; }
-    .video iframe { width: 100%; height: 100%; border: 0; border-radius: var(--radius); }
+    .video iframe, .video video { width: 100%; height: 100%; border: 0; border-radius: var(--radius); background: #000; }
 
     .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
     .feature .ic { font-size: 1.6rem; }
@@ -132,11 +132,13 @@
   <!-- ---------- סרטון ---------- -->
   <section id="video">
     <h2>סרטון הדגמה</h2>
-    <!-- TODO: כשהסרטון מוכן (3-5 דקות, למשל ב-YouTube), להחליף את כל ה-div הזה ב:
-         <div class="video card" style="padding:0"><iframe src="https://www.youtube.com/embed/VIDEO_ID" title="סרטון הדגמה" allowfullscreen></iframe></div> -->
-    <div class="video placeholder">
-      <div><b>🎬 הסרטון עוד לא צולם</b>כאן יוטמע סרטון של 3-5 דקות: הסוכן פותר משימה מההתחלה ועד הסוף, ונקודות מרכזיות מהעבודה עם AI.</div>
+    <div class="video card" style="padding:0">
+      <video controls preload="metadata" playsinline poster="assets/demo-poster.jpg">
+        <source src="assets/demo.mp4" type="video/mp4">
+        הדפדפן לא מציג וידאו. אפשר <a href="assets/demo.mp4">להוריד את הסרטון</a>.
+      </video>
     </div>
+    <p class="note">4 דקות, מצולם מהדמו החי עם המודל groq-gpt-oss-120b. <a href="assets/demo.mp4" download>הורדת הסרטון (MP4)</a></p>
   </section>
 
   <!-- ---------- תקציר ---------- -->
