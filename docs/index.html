@@ -93,17 +93,6 @@
 
     .formula { text-align: center; font-size: 1.15rem; margin: .8rem 0; }
 
-    .chart { max-width: 760px; margin: 1rem auto .3rem; }
-    .chart .row, .chart .axis { display: grid; grid-template-columns: 170px 1fr 150px; align-items: center; gap: .8rem; margin-bottom: .9rem; }
-    .chart .lbl { font-weight: 700; text-align: right; font-size: .95rem; }
-    .chart .val { text-align: left; font-size: .88rem; color: var(--muted); }
-    .chart .track { position: relative; height: 26px; background: var(--soft-bg); border: 1px solid var(--card-border); border-radius: 99px; }
-    .chart .ci { position: absolute; top: 9px; height: 8px; background: rgba(47,122,91,.35); border-radius: 99px; }
-    .chart .dot { position: absolute; top: 5px; width: 16px; height: 16px; margin-left: -8px; background: var(--accent); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-    .chart .ticks { position: relative; height: 1.2rem; }
-    .chart .ticks i { position: absolute; transform: translateX(-50%); font-style: normal; font-size: .8rem; color: var(--muted); }
-    .chart-note { text-align: center; color: var(--muted); font-size: .88rem; margin: 0; }
-    @media (max-width: 600px) { .chart .row, .chart .axis { grid-template-columns: 1fr; gap: .3rem; } .chart .lbl { text-align: left; } .chart .axis > span { display: none; } }
     footer { text-align: center; color: var(--muted); font-size: .88rem; padding: 2.5rem 1rem 3rem;
       border-top: 1px solid var(--card-border); margin-top: 2rem; }
     footer p { margin: .3rem 0; }
@@ -237,35 +226,11 @@
   <section id="results">
     <h2>השוואת מודלים</h2>
     <p style="text-align:center;color:var(--muted);margin-top:-.6rem">סט בדיקה של 30 שאלות: 12 רגילות, 11 מקרי קצה ו-7 שאין להן תשובה בנתונים. הבדיקה אם תשובה נכונה נעשית בקוד.</p>
-    <div class="card">
-      <h3 style="text-align:center">שיעור הצלחה לכל מודל, עם רווח וילסון 95% (R = 30)</h3>
-      <div class="chart" dir="ltr" role="img" aria-label="Gemini 3.8 Flash: 30 מתוך 30, רווח 0.89 עד 1.00. Groq gpt-oss-120b: 27 מתוך 30, רווח 0.74 עד 0.97.">
-        <div class="row"><span class="lbl">Gemini 3.8 Flash</span>
-          <div class="track"><div class="ci" style="left:88.6%;width:11.4%"></div><div class="dot" style="left:100%"></div></div>
-          <span class="val ltr">30/30 · [0.89, 1.00]</span></div>
-        <div class="row"><span class="lbl">Groq gpt-oss-120b ★</span>
-          <div class="track"><div class="ci" style="left:74.4%;width:22.1%"></div><div class="dot" style="left:90%"></div></div>
-          <span class="val ltr">27/30 · [0.74, 0.97]</span></div>
-        <div class="axis"><span></span><div class="ticks"><i style="left:0">0</i><i style="left:25%">0.25</i><i style="left:50%">0.5</i><i style="left:75%">0.75</i><i style="left:100%">1</i></div><span></span></div>
-      </div>
-      <p class="chart-note">הנקודה היא c/R, והפס הוא רווח וילסון 95%. ★ = המודל שנבחר.</p>
-    </div>
-    <div class="card table-wrap" style="margin-top:1rem">
-      <table>
-        <thead><tr><th>מודל</th><th>c/R</th><th>וילסון 95%</th><th>רגילות</th><th>קצה</th><th>בלי תשובה</th><th>בקשות לשאלה (M)</th></tr></thead>
-        <tbody>
-          <tr><td><b>Groq gpt-oss-120b</b> ★</td><td>27/30</td><td class="ltr">[0.74, 0.97]</td><td>11/12</td><td>10/11</td><td>6/7</td><td>1.70</td></tr>
-          <tr><td><b>Gemini 3.8 Flash</b></td><td>30/30</td><td class="ltr">[0.89, 1.00]</td><td>12/12</td><td>11/11</td><td>7/7</td><td>1.73</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="card" style="margin-top:1rem">
-      <ul class="clean">
-        <li><b>המודל שנבחר: Groq gpt-oss-120b.</b> הרווחים של שני המודלים חופפים, ולכן עם 30 שאלות אי אפשר לומר ש-Gemini טוב יותר באופן מובהק. Groq מהיר בהרבה ומאפשר הרבה יותר בקשות ביום בשכבה החינמית, ולכן הוא ברירת המחדל. Gemini זמין לבחירה בסרגל הצד.</li>
-        <li><b>תקציב:</b> כ-51 בקשות להרצה מלאה (R·M). ב-Groq זה עבר ברצף אחד. ב-Gemini המכסה החינמית היא כ-20 בקשות ביום, ולכן ההרצה התפרסה על 3 ימים.</li>
-        <li><b>גילוי נאות:</b> הבודק המקורי (v1) נתן 21/30 ל-Groq ו-25/30 ל-Gemini. ב-11 מתוך 14 הכישלונות התשובה הייתה נכונה, אבל הבודק לא זיהה ניסוחי סירוב בעברית ועיצוב מספרים. תיקנו את הבודק לשני המודלים באותו אופן, ומדווחים את שני המספרים.</li>
-        <li><b>הכישלונות שנשארו (Groq):</b> פעמיים לא הפעיל כלי ושאל שאלה מיותרת במקום לחפש, ופעם אחת לא אמר שאין לו יכולת לשלוח מייל. הניתוח המלא ב-<a href="https://github.com/nckallas1-sudo/supplier-agent/blob/main/eval/ANALYSIS.md">eval/ANALYSIS.md</a>.</li>
-      </ul>
+    <!-- TODO: אחרי הרצת eval/run_eval.py לשני המודלים, להחליף את ה-div הזה בגרף
+         (שיעור הצלחה לכל מודל עם רווח וילסון 95% כקו שגיאה), בטבלת התוצאות, ובמודל שנבחר. -->
+    <div class="placeholder">
+      <b>📊 התוצאות עוד לא נמדדו</b>
+      כאן יופיע גרף של שיעור ההצלחה לכל מודל (groq-gpt-oss-120b ו-gemini-3.8-flash) עם רווח וילסון 95%, והמודל שנבחר.
     </div>
   </section>
 
