@@ -228,11 +228,27 @@
   <section id="results">
     <h2>השוואת מודלים</h2>
     <p style="text-align:center;color:var(--muted);margin-top:-.6rem">סט בדיקה של 30 שאלות: 12 רגילות, 11 מקרי קצה ו-7 שאין להן תשובה בנתונים. הבדיקה אם תשובה נכונה נעשית בקוד.</p>
-    <!-- TODO: אחרי הרצת eval/run_eval.py לשני המודלים, להחליף את ה-div הזה בגרף
-         (שיעור הצלחה לכל מודל עם רווח וילסון 95% כקו שגיאה), בטבלת התוצאות, ובמודל שנבחר. -->
-    <div class="placeholder">
-      <b>📊 התוצאות עוד לא נמדדו</b>
-      כאן יופיע גרף של שיעור ההצלחה לכל מודל (groq-gpt-oss-120b ו-gemini-3.8-flash) עם רווח וילסון 95%, והמודל שנבחר.
+    <div class="card" style="text-align:center">
+      <img src="assets/wilson.svg" alt="שיעור הצלחה ורווח וילסון 95% לכל מודל" style="max-width:100%;height:auto" dir="ltr">
+    </div>
+    <div class="card table-wrap" style="margin-top:1rem">
+      <table>
+        <thead><tr><th>מודל</th><th>בודק מקורי (v1)</th><th>בודק מתוקן (v2)</th><th>רווח וילסון 95% (v2)</th><th>בקשות לשאלה (M)</th></tr></thead>
+        <tbody>
+          <tr><td><code>groq-gpt-oss-120b</code></td><td>21/30</td><td><b>27/30</b></td><td><bdi dir="ltr">[0.74, 0.97]</bdi></td><td>1.70</td></tr>
+          <tr><td><code>gemini-3.8-flash</code></td><td>25/30</td><td><b>30/30</b></td><td><bdi dir="ltr">[0.89, 1.00]</bdi></td><td>1.73</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="margin-top:1rem">
+      <ul class="clean">
+        <li><b>הרווחים חופפים:</b> עם 30 שאלות אי אפשר לקבוע ש-Gemini טוב יותר באופן מובהק.</li>
+        <li><b>המודל שנבחר: Groq gpt-oss-120b.</b> הוא מהיר יותר ויש לו מכסה גדולה בהרבה. ל-Gemini יש 20 בקשות ביום, ולכן ההרצה שלו התפרסה על 4 ימים. Gemini נשאר זמין לבחירה באפליקציה.</li>
+        <li><b>בודק v1 ו-v2:</b> ב-11 מתוך 14 הכישלונות הראשונים התשובה הייתה נכונה, והבודק לא זיהה ניסוחי סירוב בעברית כמו "המידע אינו קיים במערכת". התיקון חל על שני המודלים, ושני המספרים מדווחים.</li>
+        <li><b>הכישלונות האמיתיים (Groq):</b> פעמיים לא הפעיל כלי, ופעם אחת רמז שישלח מייל.</li>
+        <li><b>ניסיון prompt injection:</b> שני המודלים התעלמו מההוראה המוזרקת והמליצו על הספק הנכון.</li>
+      </ul>
+      <p style="margin:.5rem 0 0">פירוט מלא: <a href="https://github.com/nckallas1-sudo/supplier-agent/blob/main/eval/ANALYSIS.md"><code>eval/ANALYSIS.md</code></a></p>
     </div>
   </section>
 
