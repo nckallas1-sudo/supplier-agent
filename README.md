@@ -27,6 +27,11 @@ python -m pytest -q
 streamlit run app.py
 ```
 
+## עמוד הנחיתה (GitHub Pages)
+**https://nckallas1-sudo.github.io/supplier-agent/**
+
+העמוד נמצא בתיקייה `docs/` ומתעדכן אוטומטית אחרי כל מיזוג ל-`main`.
+
 ## דמו חי (Streamlit Community Cloud)
 **https://supplier-agent-ariel.streamlit.app/**
 
