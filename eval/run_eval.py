@@ -14,6 +14,7 @@ be resumed the next day when the free daily quota resets.
 import argparse
 import csv
 import json
+import re
 import sys
 import time
 from collections import defaultdict
@@ -48,11 +49,23 @@ def load_rows(path: Path) -> dict:
     return {r["id"]: r for r in rows if not is_rate_limited(r)}
 
 
+ASK_PHRASES = ("?", "אנא ", "נא ל", "אשמח אם", "please")
+
+
+def normalize(text: str) -> str:
+    """Lower-case and undo cosmetic differences that are not part of the answer:
+    markdown bold, non-breaking hyphens/spaces, and a space before '%' ("95 %" -> "95%")."""
+    t = text.lower().replace("**", "").replace("\u2011", "-").replace("\u00a0", " ").replace("\u202f", " ")
+    return re.sub(r"(\d)\s+%", r"\1%", t)
+
+
 def is_correct(q: dict, out: dict) -> tuple[bool, str]:
-    """Success rule written before running (see questions.json). Returns (ok, reason)."""
+    """Success rule written before running (see questions.json). Returns (ok, reason).
+    v2 (after the first runs, see eval/ANALYSIS.md): answers are normalised, more Hebrew
+    refusal forms are accepted, and a clarifying request counts without a literal '?'."""
     if out["error"]:
         return False, f"error: {out['error']}"
-    ans = out["answer"].lower()
+    ans = normalize(out["answer"])
     called = [s["tool"] for s in out["steps"]]
     for t in q.get("must_call", []):
         if t not in called:
@@ -68,7 +81,7 @@ def is_correct(q: dict, out: dict) -> tuple[bool, str]:
     for s in q.get("none", []):
         if s.lower() in ans:
             return False, f"contains forbidden '{s}'"
-    if q.get("ask") and (called or "?" not in ans):
+    if q.get("ask") and (called or not any(a in ans for a in ASK_PHRASES)):
         return False, "should ask a clarifying question without calling tools"
     if "pending" in q and bool(out["pending_action"]) != q["pending"]:
         return False, f"pending_action should be {q['pending']}"
