@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="186" font-family="sans-serif" font-size="12">
+<text x="210" y="16" font-weight="bold">c/R and 95% Wilson interval (R = 30 per model)</text>
+<line x1="210.0" y1="26" x2="210.0" y2="172" stroke="#ddd"/><text x="210.0" y="184" text-anchor="middle" fill="#666">0.0</text>
+<line x1="290.0" y1="26" x2="290.0" y2="172" stroke="#ddd"/><text x="290.0" y="184" text-anchor="middle" fill="#666">0.2</text>
+<line x1="370.0" y1="26" x2="370.0" y2="172" stroke="#ddd"/><text x="370.0" y="184" text-anchor="middle" fill="#666">0.4</text>
+<line x1="450.0" y1="26" x2="450.0" y2="172" stroke="#ddd"/><text x="450.0" y="184" text-anchor="middle" fill="#666">0.6</text>
+<line x1="530.0" y1="26" x2="530.0" y2="172" stroke="#ddd"/><text x="530.0" y="184" text-anchor="middle" fill="#666">0.8</text>
+<line x1="610.0" y1="26" x2="610.0" y2="172" stroke="#ddd"/><text x="610.0" y="184" text-anchor="middle" fill="#666">1.0</text>
+<text x="202" y="44" text-anchor="end">groq-gpt-oss-120b (v1)</text><line x1="418.49551595335925" y1="40" x2="543.3417494241642" y2="40" stroke="#c0662b" stroke-width="4"/><circle cx="490.0" cy="40" r="5" fill="#c0662b"/><text x="549.3417494241642" y="44" fill="#444">21/30 [0.52, 0.83]</text>
+<text x="202" y="78" text-anchor="end">groq-gpt-oss-120b (v2)</text><line x1="507.51423473893357" y1="74" x2="596.1602960161135" y2="74" stroke="#c0662b" stroke-width="4"/><circle cx="570.0" cy="74" r="5" fill="#c0662b"/><text x="602.1602960161135" y="78" fill="#444">27/30 [0.74, 0.97]</text>
+<text x="202" y="112" text-anchor="end">gemini-3.8-flash (v1)</text><line x1="475.74117925727927" y1="108" x2="580.6542630385933" y2="108" stroke="#2f7a5b" stroke-width="4"/><circle cx="543.3333333333334" cy="108" r="5" fill="#2f7a5b"/><text x="586.6542630385933" y="112" fill="#444">25/30 [0.66, 0.93]</text>
+<text x="202" y="146" text-anchor="end">gemini-3.8-flash (v2)</text><line x1="564.5931634438089" y1="142" x2="610.0" y2="142" stroke="#2f7a5b" stroke-width="4"/><circle cx="610.0" cy="142" r="5" fill="#2f7a5b"/><text x="616.0" y="146" fill="#444">30/30 [0.89, 1.00]</text>
+</svg>

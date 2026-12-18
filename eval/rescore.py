@@ -55,7 +55,7 @@ def summarize(model: str, qs: dict) -> dict:
 
 def svg(stats: list) -> str:
     """Horizontal Wilson intervals, one row per model and grading version."""
-    w, row_h, left, right = 640, 34, 210, 30
+    w, row_h, left, right = 760, 34, 210, 150
     rows = [(f"{s['model']} ({v})", s[v]["all"], s["R"]) for s in stats for v in ("v1", "v2")]
     h = 50 + row_h * len(rows)
     x = lambda p: left + p * (w - left - right)  # noqa: E731
