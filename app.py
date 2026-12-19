@@ -452,7 +452,7 @@ with tab_chat:
                             + json.dumps(weights) + ")")
         with st.chat_message("assistant", avatar="🤖"):
             note = agent.CONFIG["models"][model_key].get("note_he", "")
-            with st.spinner("הסוכן עובד…" + (f" ({note})" if note else "")):
+            with st.spinner("הסוכן עובד…" + (f" ({note})" if note else ""), show_time=True):
                 try:
                     out = agent.run_agent(question + weights_note, history=history, model_key=model_key)
                 except Exception as e:  # לא מציגים traceback למשתמש

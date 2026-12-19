@@ -83,3 +83,57 @@ def test_make_client_uses_timeout_and_retries_from_config(monkeypatch):
 
 def test_every_model_in_config_has_a_timeout():
     assert all(cfg.get("timeout") for cfg in agent.CONFIG["models"].values())
+
+
+def bad_request():
+    """A real openai BadRequestError (HTTP 400), built without network."""
+    import httpx2 as httpx  # the HTTP library openai 3.x is built on
+    import openai
+    req = httpx.Request("POST", "https://example.test")
+    return openai.BadRequestError("bad param", response=httpx.Response(400, request=req), body=None)
+
+
+class RecordingClient(FakeClient):
+    """Records the kwargs of every request; optionally rejects requests that carry extra params."""
+    def __init__(self, replies, reject_extra=False):
+        super().__init__(replies)
+        self.kwargs, self.reject_extra = [], reject_extra
+
+    def _create(self, **kw):
+        self.kwargs.append(kw)
+        if self.reject_extra and "reasoning_effort" in kw:
+            raise bad_request()
+        return super()._create(**kw)
+
+
+def test_extra_params_are_sent_with_every_request():
+    client = RecordingClient([
+        NS(content=None, tool_calls=[tool_call("get_supplier_kpis", {"supplier_id": "S01"})]),
+        NS(content="done", tool_calls=None)])
+    out = agent.run_agent("q", client=client, model="fake", extra={"reasoning_effort": "low"})
+    assert out["answer"] == "done"
+    assert all(kw.get("reasoning_effort") == "low" for kw in client.kwargs)
+
+
+def test_rejected_extra_params_fall_back_to_plain_request():
+    client = RecordingClient([NS(content="done", tool_calls=None)], reject_extra=True)
+    out = agent.run_agent("q", client=client, model="fake", extra={"reasoning_effort": "low"})
+    assert out["error"] is None and out["answer"] == "done"
+    assert "reasoning_effort" not in client.kwargs[-1] and out["requests"] == 2
+
+
+def test_bad_request_without_extra_is_still_an_error():
+    client = RecordingClient([], reject_extra=True)
+    client.reject_extra = False
+
+    def boom(**kw):
+        raise bad_request()
+    client.chat.completions.create = boom
+    out = agent.run_agent("q", client=client, model="fake")
+    assert out["error"].startswith("api_error")
+
+
+def test_extra_params_come_from_config(monkeypatch):
+    monkeypatch.setitem(agent.CONFIG["models"], "fake", {"extra_params": {"reasoning_effort": "low"}})
+    assert agent.extra_params("fake") == {"reasoning_effort": "low"}
+    assert agent.extra_params("groq-gpt-oss-120b") == {}

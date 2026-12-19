@@ -1,5 +1,5 @@
 {
-  "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env. timeout (seconds per request) and max_retries limit how long the app waits for a busy provider. note_he is an optional hint shown in the app while the model works.",
+  "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env. timeout (seconds per request) and max_retries limit how long the app waits for a busy provider. note_he is an optional hint shown in the app while the model works. extra_params are optional provider-specific request params (e.g. Gemini's reasoning_effort); if the provider rejects them the agent retries without them.",
   "models": {
     "groq-gpt-oss-120b": {
       "base_url": "https://api.groq.com/openai/v1",
@@ -12,9 +12,12 @@
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
       "model": "gemini-3.8-flash",
       "api_key_env": "GEMINI_API_KEY",
-      "timeout": 90,
-      "max_retries": 1,
-      "note_he": "Gemini בשכבה החינמית איטי: כ-20 עד 30 שניות לכל צעד"
+      "timeout": 150,
+      "max_retries": 0,
+      "note_he": "Gemini בשכבה החינמית איטי: כ-20 עד 60 שניות לכל צעד, שאלת המלצה יכולה לקחת עד כ-3 דקות",
+      "extra_params": {
+        "reasoning_effort": "low"
+      }
     }
   },
   "default": "groq-gpt-oss-120b",
