@@ -4,7 +4,6 @@
 <!--
   Source of the course report (2-3 pages, PDF).
   Build:  python docs/report/build_pdf.py   ->  docs/report/report.pdf
-  Yellow boxes (class="todo") are placeholders for evaluation results that have not been run yet.
   Every number here must come from the repo or from a provider page with the check date.
 -->
 <style>
@@ -70,12 +69,14 @@ td { padding:3px 6px; border:1px solid #e3e1dc; vertical-align:top; }
 <table>
 <tr><th style="width:30%">קריטריון</th><th style="width:9%">משקל</th><th class="ltr" style="text-align:right">Groq · openai/gpt-oss-120b</th><th class="ltr" style="text-align:right">Google AI Studio · gemini-3.8-flash</th></tr>
 <tr><td>תמיכה ב־tool calling</td><td>סינון</td><td>כן</td><td>כן (נבדק 16.12.2026)</td></tr>
-<tr><td>אמינות tool calling (P̂<sub>succ</sub> מסעיף 4)</td><td>0.4</td><td>27/30 = 0.90</td><td>30/30 = 1.00</td></tr>
+<tr><td>אמינות tool calling (P̂<sub>succ</sub> מסעיף 4)</td><td>0.4</td><td><span class="ltr">27/30 = 0.90</span></td><td><span class="ltr">30/30 = 1.00</span></td></tr>
 <tr><td>מכסה יומית בחינם (N<sub>day</sub>)</td><td>0.3</td><td>100 בקשות ביום, 10 בדקה (עמוד Rate limits, נבדק 16.12.2026)</td><td>20 בקשות ביום למודל, לכל פרויקט Google (נבדק 16.12.2026)</td></tr>
-<tr><td>זמן תגובה לבקשה</td><td>0.2</td><td class="todo">[למדוד]</td><td>20-31 שניות לבקשה, כולל בקשה קצרה (נמדד 16.12.2026)</td></tr>
-<tr><td>איכות התשובה בעברית</td><td>0.1</td><td>טובה, עם סימנים לא תקניים (מקף לא שביר, "95 %") שהכשילו את הבודק הראשון</td><td>טובה ונקייה</td></tr>
-<tr><td><b>ציון משוקלל S<sub>i</sub> = Σ w<sub>j</sub>s<sub>ij</sub></b></td><td>1.0</td><td class="todo">[ ]</td><td class="todo">[ ]</td></tr>
+<tr><td>זמן תגובה לבקשה</td><td>0.2</td><td>0.9 שניות לבקשה, חציון של 5 ריצות, בין 0.7 ל־1.0 (<code>eval/latency.py</code>, נמדד 19.12.2026)</td><td>20-31 שניות לבקשה, כולל בקשה קצרה (נמדד 16.12.2026)</td></tr>
+<tr><td>איכות התשובה בעברית</td><td>0.1</td><td>טובה, עם סימנים לא תקניים (מקף לא שביר, "95 %") שהכשילו את הבודק הראשון. <span class="ltr">s = 0.8</span></td><td>טובה ונקייה. <span class="ltr">s = 1.0</span></td></tr>
+<tr><td><b>ציון משוקלל S<sub>i</sub> = Σ w<sub>j</sub>s<sub>ij</sub></b></td><td>1.0</td><td><b>0.94</b></td><td><b>0.57</b></td></tr>
 </table>
+<p><b>איך חושב הציון:</b> כל קריטריון מנורמל ל־[0, 1] ביחס למודל הטוב בו. אמינות: P̂<sub>succ</sub> (0.90 מול 1.00). מכסה: N<sub>day</sub> חלקי המקסימום (1.0 מול <span class="ltr">20/100 = 0.2</span>). זמן תגובה: הזמן הקצר ביותר חלקי זמן המודל (1.0 מול <span class="ltr">0.9/20 ≈ 0.05</span>, לפי הגבול המהיר של Gemini). עברית: הערכה איכותית שלנו, לא מדידה. החישוב מופיע למטה. גם אם נותנים לשני המודלים אותו ציון בעברית, Groq נשאר ראשון.</p>
+<div class="ltr" style="text-align:left; font-size:8pt; margin:0 0 6px">Groq: 0.4·0.90 + 0.3·1.0 + 0.2·1.0 + 0.1·0.8 = <b>0.94</b><br>Gemini: 0.4·1.00 + 0.3·0.2 + 0.2·0.05 + 0.1·1.0 = <b>0.57</b></div>
 <p><b>נפסל בסינון:</b> <code>llama-3.3-70b-versatile</code> ב־Groq, שהופסק ב־16.8.2026 (נבדק 13.12.2026).</p>
 
 <h2>4. השוואה בין מודלים</h2>
