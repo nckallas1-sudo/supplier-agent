@@ -4,7 +4,7 @@
 <!--
   Source of the course report (2-3 pages, PDF).
   Build:  python docs/report/build_pdf.py   ->  docs/report/report.pdf
-  Yellow boxes (class="todo") are placeholders for evaluation results that have not been run yet.
+  Yellow boxes (class="todo") mark placeholders; none are left.
   Every number here must come from the repo or from a provider page with the check date.
 -->
 <style>
@@ -72,10 +72,11 @@ td { padding:3px 6px; border:1px solid #e3e1dc; vertical-align:top; }
 <tr><td>תמיכה ב־tool calling</td><td>סינון</td><td>כן</td><td>כן (נבדק 16.12.2026)</td></tr>
 <tr><td>אמינות tool calling (P̂<sub>succ</sub> מסעיף 4)</td><td>0.4</td><td>27/30 = 0.90</td><td>30/30 = 1.00</td></tr>
 <tr><td>מכסה יומית בחינם (N<sub>day</sub>)</td><td>0.3</td><td>100 בקשות ביום, 10 בדקה (עמוד Rate limits, נבדק 16.12.2026)</td><td>20 בקשות ביום למודל, לכל פרויקט Google (נבדק 16.12.2026)</td></tr>
-<tr><td>זמן תגובה לבקשה</td><td>0.2</td><td class="todo">[למדוד]</td><td>20-31 שניות לבקשה, כולל בקשה קצרה (נמדד 16.12.2026)</td></tr>
+<tr><td>זמן תגובה לבקשה</td><td>0.2</td><td>0.52 שניות לבקשה, חציון של 5 הרצות (0.43 עד 0.84, נמדד 19.12.2026 ב־<code>eval/latency.py</code>)</td><td>20-31 שניות לבקשה, כולל בקשה קצרה (נמדד 16.12.2026)</td></tr>
 <tr><td>איכות התשובה בעברית</td><td>0.1</td><td>טובה, עם סימנים לא תקניים (מקף לא שביר, "95 %") שהכשילו את הבודק הראשון</td><td>טובה ונקייה</td></tr>
-<tr><td><b>ציון משוקלל S<sub>i</sub> = Σ w<sub>j</sub>s<sub>ij</sub></b></td><td>1.0</td><td class="todo">[ ]</td><td class="todo">[ ]</td></tr>
+<tr><td><b>ציון משוקלל S<sub>i</sub> = Σ w<sub>j</sub>s<sub>ij</sub></b></td><td>1.0</td><td><b>0.94</b></td><td>0.56</td></tr>
 </table>
+<p style="font-size:.9em">נרמול s<sub>ij</sub> בין 0 ל־1: אמינות = c/R. מכסה = N<sub>day</sub>/100 (Groq 1.0, Gemini 0.2). זמן תגובה = הזמן הקצר ביותר חלקי הזמן של המודל (Groq 1.0, Gemini 0.52/25 ≈ 0.02). עברית: הערכה של הצוות על סמך 30 התשובות (Groq 0.8, Gemini 1.0). ההכרעה לא תלויה בעברית: גם עם 1.0 ל־Groq הוא נשאר ראשון.</p>
 <p><b>נפסל בסינון:</b> <code>llama-3.3-70b-versatile</code> ב־Groq, שהופסק ב־16.8.2026 (נבדק 13.12.2026).</p>
 
 <h2>4. השוואה בין מודלים</h2>
