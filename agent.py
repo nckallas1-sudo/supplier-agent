@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from openai import APIError, OpenAI, RateLimitError
+from openai import APIError, BadRequestError, OpenAI, RateLimitError
 
 import tools
 
@@ -101,19 +101,41 @@ def call_tool(name: str, raw_args: str) -> dict:
         return {"error": f"bad arguments for {name}: {e}"}
 
 
+def extra_params(model_key: str | None = None) -> dict:
+    """Optional provider-specific request params from models.json ("extra_params"),
+    e.g. reasoning_effort for Gemini. Empty dict if the model has none."""
+    return dict(CONFIG["models"][model_key or CONFIG["default"]].get("extra_params", {}))
+
+
 def run_agent(question: str, history: list | None = None, model_key: str | None = None,
-              client=None, model: str | None = None, max_steps: int = 10) -> dict:
-    """Returns {"answer", "steps", "pending_action", "requests", "error"}."""
+              client=None, model: str | None = None, max_steps: int = 10,
+              extra: dict | None = None) -> dict:
+    """Returns {"answer", "steps", "pending_action", "requests", "error"}.
+
+    extra: provider-specific params added to every request. If the provider rejects
+    them (400), the request is sent once more without them, so a wrong value in
+    models.json slows the app down but does not break it."""
     if client is None:
         client, model = make_client(model_key)
+        if extra is None:
+            extra = extra_params(model_key)
+    extra = dict(extra or {})
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, *(history or []),
                 {"role": "user", "content": question}]
     steps, pending, requests = [], None, 0
     try:
         for _ in range(max_steps):
             requests += 1
-            msg = client.chat.completions.create(model=model, messages=messages,
-                                                 tools=TOOLS, temperature=0).choices[0].message
+            try:
+                msg = client.chat.completions.create(model=model, messages=messages, tools=TOOLS,
+                                                     temperature=0, **extra).choices[0].message
+            except BadRequestError:
+                if not extra:
+                    raise
+                extra = {}
+                requests += 1
+                msg = client.chat.completions.create(model=model, messages=messages, tools=TOOLS,
+                                                     temperature=0).choices[0].message
             if not msg.tool_calls:
                 return {"answer": msg.content or "", "steps": steps, "pending_action": pending,
                         "requests": requests, "error": None}
