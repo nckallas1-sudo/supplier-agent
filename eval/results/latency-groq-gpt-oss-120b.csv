@@ -1,0 +1,6 @@
+date,model,run,seconds,requests,sec_per_request,error
+2026-12-19,groq-gpt-oss-120b,1,1.68,2,0.84,
+2026-12-19,groq-gpt-oss-120b,2,1.03,2,0.52,
+2026-12-19,groq-gpt-oss-120b,3,1.02,2,0.51,
+2026-12-19,groq-gpt-oss-120b,4,1.56,2,0.78,
+2026-12-19,groq-gpt-oss-120b,5,0.87,2,0.43,
