@@ -37,6 +37,13 @@ import tools  # noqa: E402
 # ------------------------------------------------------------------ עיצוב
 st.markdown("<style>" + (Path(__file__).parent / "ui" / "style.css").read_text(encoding="utf-8") + "</style>",
             unsafe_allow_html=True)
+# מחוונים: Streamlit ממקם את העיגול לפי שפת הדפדפן (בעברית 0 מימין), אבל את הפס הצבוע תמיד משמאל,
+# ואת התוויות 0/1 לפי כיוון העמוד. בלי התיקון, בדפדפן בעברית 0.40 נראה כמו 0.60.
+if (st.context.locale or "").split("-")[0].lower() in {"he", "iw", "ar", "fa", "ur", "yi"}:
+    slider_css = '.stSlider [role="group"] > div > div:first-child { scale: -1 1; }'  # הפס מימין לשמאל
+else:
+    slider_css = '.stSlider [role="group"] { direction: ltr; }'  # הכול משמאל לימין
+st.markdown(f"<style>{slider_css}</style>", unsafe_allow_html=True)
 ACCENT = st.get_option("theme.primaryColor") or "#2f7a5b"  # צבע הגרף לפי ערכת הצבעים
 
 CRITERIA_HE = {"price": "מחיר", "on_time": "עמידה בזמנים", "quality": "איכות", "lead_time": "זמן אספקה"}

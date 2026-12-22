@@ -5,6 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pytest  # noqa: E402
+
 import agent  # noqa: E402
 
 
@@ -137,3 +139,22 @@ def test_extra_params_come_from_config(monkeypatch):
     monkeypatch.setitem(agent.CONFIG["models"], "fake", {"extra_params": {"reasoning_effort": "low"}})
     assert agent.extra_params("fake") == {"reasoning_effort": "low"}
     assert agent.extra_params("groq-gpt-oss-120b") == {}
+
+
+@pytest.mark.parametrize("raw, clean", [
+    ("מחיר יחידה:\u202f11.77\u202f₪ (סה״כ\u202f14\u202f124\u202f₪)", "מחיר יחידה:\u202f11.77 (סה״כ\u202f14\u202f124)"),
+    ("| מחיר יחידה (₪) | מחיר כולל (₪) |", "| מחיר יחידה | מחיר כולל |"),
+    ("**11.77** ₪, **5,885 ₪**", "**11.77**, **5,885**"),
+    ("$11.77 or ₪ 5,885", "11.77 or 5,885"),
+    ('מחיר 11.77 ש"ח ליחידה', "מחיר 11.77 ליחידה"),
+    ("11.77 USD per unit", "11.77 per unit"),
+    ("אין במערכת מידע אם המחיר ב-₪ או בדולר", "אין במערכת מידע אם המחיר ב-₪ או בדולר"),
+    ("משקלים: מחיר 0.4, 95% בזמן, 500 יחידות", "משקלים: מחיר 0.4, 95% בזמן, 500 יחידות"),
+])
+def test_strip_currency(raw, clean):
+    assert agent.strip_currency(raw) == clean
+
+
+def test_answer_has_no_invented_currency():
+    client = FakeClient([NS(content="S01: 11.77 ₪", tool_calls=None)])
+    assert agent.run_agent("q", client=client, model="fake")["answer"] == "S01: 11.77"
