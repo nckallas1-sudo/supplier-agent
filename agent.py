@@ -9,6 +9,7 @@ Based on run_agent2 from HM_05, extended with:
 """
 import json
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -101,6 +102,22 @@ def call_tool(name: str, raw_args: str) -> dict:
         return {"error": f"bad arguments for {name}: {e}"}
 
 
+_CUR = r"(?:₪|\$|€|ש[\"״”]ח|שקלים|שקל|NIS\b|ILS\b|USD\b|EUR\b)"
+_SP = r"[ \t\u00a0\u202f\u2009]*"
+_NUM = r"\d(?:[\d.,\u00a0\u202f\u2009 ]*\d)?"
+
+
+def strip_currency(text: str) -> str:
+    """The data has no currency, but models tend to add one ("11.77 ₪").
+
+    Removes a currency only where it labels a value: after a number, before a number,
+    or alone in parentheses (table headers). A sentence about currencies is not changed.
+    Done in code and not in the prompt, so it always works and the prompt stays the one we evaluated."""
+    text = re.sub(rf"{_SP}\({_SP}{_CUR}{_SP}\)", "", text)
+    text = re.sub(rf"({_NUM}(?:\*\*)?){_SP}{_CUR}", r"\1", text)
+    return re.sub(rf"{_CUR}{_SP}((?:\*\*)?\d)", r"\1", text)
+
+
 def extra_params(model_key: str | None = None) -> dict:
     """Optional provider-specific request params from models.json ("extra_params"),
     e.g. reasoning_effort for Gemini. Empty dict if the model has none."""
@@ -137,7 +154,7 @@ def run_agent(question: str, history: list | None = None, model_key: str | None 
                 msg = client.chat.completions.create(model=model, messages=messages, tools=TOOLS,
                                                      temperature=0).choices[0].message
             if not msg.tool_calls:
-                return {"answer": msg.content or "", "steps": steps, "pending_action": pending,
+                return {"answer": strip_currency(msg.content or ""), "steps": steps, "pending_action": pending,
                         "requests": requests, "error": None}
             messages.append({"role": "assistant", "content": msg.content,
                              "tool_calls": [tc.model_dump() for tc in msg.tool_calls]})
