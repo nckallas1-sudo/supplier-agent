@@ -98,6 +98,8 @@ ss = st.session_state
 ss.setdefault("messages", [])       # [{"role", "content", "steps"?, "error"?}]
 ss.setdefault("pending", None)      # פעולה של הסוכן שממתינה לאישור
 ss.setdefault("queued", None)       # שאלה מכפתור דוגמה
+ss.setdefault("retry_from", None)   # המודל שנכשל, כשהשאלה נשלחת שוב למודל אחר
+ss.setdefault("model_key", agent.CONFIG["default"])
 ss.setdefault("wiz_pending", None)  # טיוטה מהאשף שממתינה לאישור
 ss.setdefault("wiz_result", None)   # תוצאת יצירת הטיוטה מהאשף
 
@@ -112,7 +114,15 @@ def reset_weights():
 
 
 def reset_chat():
-    ss.messages, ss.pending, ss.queued = [], None, None
+    ss.messages, ss.pending, ss.queued, ss.retry_from = [], None, None, None
+
+
+def retry_with(model: str):
+    """שולח שוב את השאלה האחרונה למודל אחר. השאלה והשגיאה יוצאות מהשיחה, כדי שהשאלה לא תופיע פעמיים."""
+    failed = ss.messages.pop()
+    ss.queued = ss.messages.pop()["content"]
+    ss.retry_from = failed["model"]
+    ss.model_key = model  # גם בחירת המודל בסרגל הצד מתעדכנת
 
 
 # ------------------------------------------------------------------ תצוגת תוצאות כלים
@@ -264,9 +274,8 @@ with st.sidebar:
         <div class="side-brand"><span class="side-logo">📦</span>
         <div><b>סוכן הערכת ספקים</b><br><small>פרויקט גמר · מודלי שפה וסוכנים</small></div></div>
     """)
-    model_keys = list(agent.CONFIG["models"])
     model_key = st.selectbox(
-        "🤖 מודל שפה", model_keys, index=model_keys.index(agent.CONFIG["default"]),
+        "🤖 מודל שפה", list(agent.CONFIG["models"]), key="model_key",
         help="החלפת מודל היא שינוי בהגדרה בלבד (models.json), בלי שינוי בקוד.",
     )
     st.button("🔄 שיחה חדשה", on_click=reset_chat, width="stretch")
@@ -429,14 +438,21 @@ with tab_chat:
                 if st.button(f"{icon} **{tag}**\n\n{label}", width="stretch", key=f"ex_{i}"):
                     ss.queued = q
 
-    for m in ss.messages:
+    for i, m in enumerate(ss.messages):
         with st.chat_message(m["role"], avatar="🧑‍💼" if m["role"] == "user" else "🤖"):
             if m.get("error"):
                 st.warning(m["content"])
                 if m.get("detail"):  # הקוד הטכני, כדי שאפשר יהיה לאבחן תקלה בלי לוג השרת
                     st.caption(f"פרטים טכניים: {m['detail'][:200]}")
+                    other = agent.fallback_model(m["detail"], m["model"])
+                    if other and i == len(ss.messages) - 1:
+                        st.button(f"🔄 נסו שוב עם {agent.model_label(other)}", type="primary", key="retry_other",
+                                  on_click=retry_with, args=(other,))
             else:
                 st.markdown(m["content"])
+                if m.get("model"):
+                    after = f", אחרי ש-{agent.model_label(m['retry_from'])} לא ענה" if m.get("retry_from") else ""
+                    st.caption(f"ענה: {agent.model_label(m['model'])}{after}")
             show_step_results(m.get("steps", []))
 
     # אישור לפני פעולת כתיבה
@@ -485,11 +501,12 @@ with tab_chat:
                     out = {"answer": "", "steps": [], "pending_action": None, "error": str(e)}
         if out.get("error"):
             ss.messages.append({"role": "assistant", "error": True, "steps": out.get("steps", []),
-                                "content": friendly_error(out["error"]), "detail": out["error"]})
+                                "content": friendly_error(out["error"]), "detail": out["error"], "model": model_key})
         else:
             ss.messages.append({"role": "assistant", "content": out["answer"] or "(אין תשובה)",
-                                "steps": out.get("steps", [])})
+                                "steps": out.get("steps", []), "model": model_key, "retry_from": ss.retry_from})
             ss.pending = out.get("pending_action")
+        ss.retry_from = None
         st.rerun()
 
 

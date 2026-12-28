@@ -1,7 +1,8 @@
 {
-  "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env. timeout (seconds per request) and max_retries limit how long the app waits for a busy provider. note_he is an optional hint shown in the app while the model works. extra_params are optional provider-specific request params (e.g. Gemini's reasoning_effort); if the provider rejects them the agent retries without them.",
+  "_comment": "Models the app and the evaluation can use. Switching model = choosing a different entry, no code change. Keys come from env vars named in api_key_env. timeout (seconds per request) and max_retries limit how long the app waits for a busy provider. label is the short provider name shown in the app. note_he is an optional hint shown in the app while the model works. extra_params are optional provider-specific request params (e.g. Gemini's reasoning_effort); if the provider rejects them the agent retries without them.",
   "models": {
     "groq-gpt-oss-120b": {
+      "label": "Groq",
       "base_url": "https://api.groq.com/openai/v1",
       "model": "openai/gpt-oss-120b",
       "api_key_env": "GROQ_API_KEY",
@@ -9,6 +10,7 @@
       "max_retries": 1
     },
     "gemini-3.8-flash": {
+      "label": "Gemini",
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
       "model": "gemini-3.8-flash",
       "api_key_env": "GEMINI_API_KEY",

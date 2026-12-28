@@ -158,3 +158,16 @@ def test_strip_currency(raw, clean):
 def test_answer_has_no_invented_currency():
     client = FakeClient([NS(content="S01: 11.77 ₪", tool_calls=None)])
     assert agent.run_agent("q", client=client, model="fake")["answer"] == "S01: 11.77"
+
+
+@pytest.mark.parametrize("error, failed, has_key, offered", [
+    ("api_error: APITimeoutError: Request timed out.", "gemini-3.8-flash", True, True),
+    ("api_error: InternalServerError: 503 UNAVAILABLE", "gemini-3.8-flash", True, True),
+    ("rate_limit_daily", "gemini-3.8-flash", True, True),
+    ("rate_limit", "groq-gpt-oss-120b", True, False),                  # the default model itself failed
+    ("rate_limit", "gemini-3.8-flash", False, False),                  # no key for the default model
+    ("max_steps reached without a final answer", "gemini-3.8-flash", True, False),  # not the provider's fault
+])
+def test_fallback_model(monkeypatch, error, failed, has_key, offered):
+    monkeypatch.setenv("GROQ_API_KEY", "x") if has_key else monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    assert agent.fallback_model(error, failed) == ("groq-gpt-oss-120b" if offered else None)

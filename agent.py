@@ -92,6 +92,19 @@ def classify_rate_limit(e: Exception) -> str:
     return "rate_limit_daily" if ("PerDay" in text or "per day" in text.lower()) else "rate_limit"
 
 
+def model_label(model_key: str) -> str:
+    return CONFIG["models"].get(model_key, {}).get("label", model_key)
+
+
+def fallback_model(error: str, model_key: str) -> str | None:
+    """The default model, if it is worth offering after `model_key` failed: only when the provider
+    failed (429, 5xx, timeout, API error), it is not the model that failed, and its key is set."""
+    default = CONFIG["default"]
+    if not (error or "").startswith(("rate_limit", "api_error")) or model_key == default:
+        return None
+    return default if os.getenv(CONFIG["models"][default]["api_key_env"]) else None
+
+
 def call_tool(name: str, raw_args: str) -> dict:
     if name not in tools.FUNCTIONS:
         return {"error": f"unknown tool '{name}'"}
