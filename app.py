@@ -145,7 +145,8 @@ REASON_HE = [  # הכלים מחזירים סיבות באנגלית (למודל
 def reason_he(text: str) -> str:
     for pat, rep in REASON_HE:
         text = re.sub(pat, rep, text)
-    return text
+    text = re.sub(r"(\d{4})-(\d\d)-(\d\d)", r"\3.\2.\1", text)  # תאריך כמו בשאר הממשק
+    return re.sub(r"(?<![\d.])\d{4,}(?![\d.])", lambda m: f"{int(m.group()):,}", text)
 
 
 def ranking_table(result: dict) -> pd.DataFrame:
@@ -158,7 +159,7 @@ def ranking_table(result: dict) -> pd.DataFrame:
             "מחיר ליחידה": _fmt(r["unit_price"], 2), "סה\"כ": _fmt(r["total_price"], 0),
             "זמן אספקה (ימים)": _fmt(r["lead_time_days"]), "אספקות": _fmt(r["deliveries"]),
             "בזמן": f"{r['on_time_rate']:.0%}", "רווח וילסון 95%": f"{lo:.0%}–{hi:.0%}",
-            "PPM פגומים": _fmt(r["defect_ppm"]),
+            "PPM": _fmt(r["defect_ppm"]),
             **{f"ציון {CRITERIA_HE[c]}": _fmt(r["scores"][c], 3) for c in tools.CRITERIA},
             "ציון כולל": _fmt(r["total_score"], 3),
             "הערה": "⚠️ מעט נתונים" if r["low_data_warning"] else "",
@@ -224,12 +225,16 @@ def rejected_card(r: dict) -> str:
       <small>{html.escape(reasons)}</small></div>"""
 
 
+def _qty(x) -> str:
+    return f"{x:,}" if isinstance(x, int) else str(x)
+
+
 def approval_box(key: str, a: dict) -> tuple[bool, bool]:
     """מסגרת אישור לפני פעולת כתיבה. מחזירה (אושר, בוטל)."""
     with st.container(border=True, key=key):
         st.markdown("#### ✋ נדרש אישור לפני יצירת טיוטת הזמנה")
         st.markdown(f"ספק: **{a.get('supplier_id')}** · פריט: **{a.get('item')}** · "
-                    f"כמות: **{a.get('qty')}**  \nנימוק: {agent.format_answer(str(a.get('reason', '')))}")
+                    f"כמות: **{_qty(a.get('qty'))}**  \nנימוק: {agent.format_answer(str(a.get('reason', '')))}")
         b1, b2 = st.columns(2)
         ok = b1.button("✅ אשר", type="primary", width="stretch", key=f"{key}_ok")
         no = b2.button("❌ בטל", width="stretch", key=f"{key}_no")
@@ -248,12 +253,12 @@ def show_step_results(steps: list):
                 st.dataframe(style_rejected(ranking_table(res)), hide_index=True, width="stretch")
         elif s["tool"] == "get_supplier_kpis" and isinstance(res, dict) and "error" not in res:
             lo, hi = res["on_time_wilson95"]
-            c1, c2, c3, c4 = st.columns(4)
+            c1, c2, c3, c4 = st.columns([1.8, .8, 1.2, 1])
             c1.metric("ספק", res["name"])
             c2.metric("בזמן", f"{res['on_time']}/{res['deliveries']}")
             # \u202a...\u202c: טווח משמאל לימין, אחרת בעמוד RTL הוא מוצג הפוך ("99%–84%")
             c3.metric("רווח וילסון 95%", f"\u202a{lo:.0%}–{hi:.0%}\u202c")
-            c4.metric("PPM פגומים", res["defect_ppm"] if res["defect_ppm"] is not None else "-")
+            c4.metric("PPM פגומים", _fmt(res["defect_ppm"]) or "-")
     if steps:
         with st.expander(f"🔍 צעדי הסוכן ({len(steps)} קריאות לכלים)"):
             for i, s in enumerate(steps, 1):
@@ -367,7 +372,7 @@ with tab_wiz:
                 if r["low_data_warning"]:
                     lo_, hi_ = r["on_time_wilson95"]
                     st.caption(f"⚠️ {r['supplier_id']} {r['name']}: רק {r['deliveries']} אספקות, "
-                               f"רווח וילסון {lo_:.0%}–{hi_:.0%}. אין מספיק נתונים כדי לקבוע שהוא אמין.")
+                               f"רווח וילסון \u2066{lo_:.0%}–{hi_:.0%}\u2069. אין מספיק נתונים כדי לקבוע שהוא אמין.")
 
             left, right = st.columns([1.3, 1], gap="large")
             with left:
@@ -449,7 +454,8 @@ with tab_chat:
                         st.button(f"🔄 נסו שוב עם {agent.model_label(other)}", type="primary", key="retry_other",
                                   on_click=retry_with, args=(other,))
             else:
-                st.markdown(agent.format_answer(m["content"]) if m["role"] == "assistant" else m["content"])
+                st.markdown(agent.format_answer(m["content"]) if m["role"] == "assistant"
+                            else agent.fix_direction(m["content"]))
                 if m.get("model"):
                     after = f", אחרי ש-{agent.model_label(m['retry_from'])} לא ענה" if m.get("retry_from") else ""
                     st.caption(f"ענה: {agent.model_label(m['model'])}{after}")
@@ -468,7 +474,7 @@ with tab_chat:
                                     "content": f"הטיוטה לא נוצרה: {res['error']}"})
             else:
                 ss.messages.append({"role": "assistant", "content":
-                                    f"✅ נוצרה טיוטה **{res['draft_id']}**: {res['qty']} יחידות "
+                                    f"✅ נוצרה טיוטה **{res['draft_id']}**: {_qty(res['qty'])} יחידות "
                                     f"{res['item']} מספק {res['supplier_id']}. אפשר לראות אותה בלשונית \"טיוטות הזמנה\"."})
             ss.pending = None
             st.rerun()
@@ -482,7 +488,7 @@ with tab_chat:
     if question:
         ss.queued = None
         with st.chat_message("user", avatar="🧑‍💼"):
-            st.markdown(question)
+            st.markdown(agent.fix_direction(question))
         history = [{"role": m["role"], "content": m["content"]}
                    for m in ss.messages if not m.get("error")]
         ss.messages.append({"role": "user", "content": question})
@@ -524,11 +530,13 @@ with tab_drafts:
               <span class="dr-st">טיוטה</span></div>
             <div class="sc-stats"><div><small>ספק</small><b>{html.escape(names.get(r['supplier_id'], str(r['supplier_id'])))}</b></div>
               <div><small>פריט</small><b>{html.escape(str(r['item']))}</b></div><div><small>כמות</small><b>{int(r['qty']):,}</b></div></div>
-            <small class="dr-reason">💬 {html.escape(str(r.get('reason', '')))}</small></div>
+            <small class="dr-reason">💬 {html.escape(agent.format_answer(str(r.get('reason', ''))))}</small></div>
         """ for _, r in drafts.iloc[::-1].iterrows())  # החדשה ראשונה
         html_block(f'<div class="sc-grid drafts">{cards}</div>')
         with st.expander("📋 תצוגת טבלה"):
-            st.dataframe(drafts.rename(columns={"draft_id": "מספר טיוטה", "created": "נוצרה", "supplier_id": "ספק",
+            table = drafts.assign(created=pd.to_datetime(drafts["created"]).dt.strftime("%d.%m.%Y"),
+                                  qty=drafts["qty"].map("{:,}".format))
+            st.dataframe(table.rename(columns={"draft_id": "מספר טיוטה", "created": "נוצרה", "supplier_id": "ספק",
                                                 "item": "פריט", "qty": "כמות", "reason": "נימוק"}),
                          hide_index=True, width="stretch")
     else:

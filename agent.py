@@ -178,19 +178,43 @@ def drop_empty_columns(text: str) -> str:
     return "\n".join(out)
 
 
+def fix_direction(text: str) -> str:
+    """Keeps numbers readable inside right-to-left Hebrew. Without it the page shows [0.703 - 0.947],
+    10-20 (with a typographic dash) and 21-11-2026 reversed, and swaps the two sides of "P-200, 500"."""
+    num, dash = r"\d+(?:\.\d+)?%?", r"[-\u2010-\u2015]"
+    dec = r"(?:\d+(?:\.\d+)?%|[01]\.\d+)"
+    ltr = "|".join([
+        rf"\[{num}\s*(?:{dash}|,)\s*{num}\]",                                  # [0.703 - 0.947]
+        rf"(?<![\w.,])(?<![A-Za-z0-9][-\u2011])\d{{1,4}}[-\u2011]\d{{1,2}}[-\u2011]\d{{1,4}}(?![\w\-\u2011])",  # date
+        rf"(?<![\w.,\[]){dec}\s*{dash}\s*{dec}(?![\w\]])",                      # 39% - 67%
+        rf"(?<![\w.,\[])(?<![A-Za-z0-9][-\u2011]){num}[\u2010-\u2015]{num}(?![\w\-\u2010-\u2015\]])",  # 10-20
+    ])
+
+    def isolate(m):
+        t = m.group()
+        if re.fullmatch(r"\d+[-\u2011]\d+[-\u2011]\d+", t):
+            t = re.sub(r"[-\u2011]", "\u2011", t)     # a date is not split between two lines
+        return f"\u2066{t}\u2069"
+
+    def line(t):
+        if not re.search(r"[\u0590-\u05ff]", t):
+            return t
+        # Latin text, punctuation and then a number: a mark keeps the number on its Hebrew side
+        return re.sub(r"([A-Za-z][\w\-\u2011]*\)?\*{0,2}(?:[:,;]| [-\u2013\u2014])\*{0,2} )(?=[*\[\u2066]*\d)",
+                      "\\1\u200f", re.sub(ltr, isolate, t))
+
+    return "\n".join(line(t) for t in text.split("\n"))
+
+
 def format_answer(text: str) -> str:
     """For the screen only (the stored answer stays as the model wrote it): no blank table columns,
-    a comma in thousands (not in years, codes or dates), and ranges such as [0.703 - 0.947] kept
-    left-to-right, because a right-to-left page shows them reversed."""
+    a comma in thousands (not in years, codes or dates), and numbers in the right direction."""
     def comma(m):
         return m.group() if len(m.group()) == 4 and m.group()[:2] in ("19", "20") else f"{int(m.group()):,}"
 
     text = drop_empty_columns(text)
     text = re.sub(r"(?<![\w.,/])(?<![A-Za-z0-9][-\u2011])[1-9]\d{3,6}(?![\w/]|[-\u2011]\d|,\d{3}|\.\d+\.\d)", comma, text)
-    num, dash = r"\d+(?:\.\d+)?%?", r"\s*[-\u2010-\u2015,]\s*"
-    dec = r"(?:\d+(?:\.\d+)?%|[01]\.\d+)"
-    return re.sub(rf"\[{num}{dash}{num}\]|(?<![\w.,\[]){dec}\s*[-\u2010-\u2015]\s*{dec}(?![\w\]])",
-                  "\u2066\\g<0>\u2069", text)
+    return fix_direction(text)
 
 
 def extra_params(model_key: str | None = None) -> dict:
