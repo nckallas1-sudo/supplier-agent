@@ -532,6 +532,8 @@ with tab_drafts:
               <div><small>פריט</small><b>{html.escape(str(r['item']))}</b></div><div><small>כמות</small><b>{int(r['qty']):,}</b></div></div>
             <small class="dr-reason">💬 {html.escape(agent.format_answer(str(r.get('reason', ''))))}</small></div>
         """ for _, r in drafts.iloc[::-1].iterrows())  # החדשה ראשונה
+        st.download_button("⬇️ הורדה לאקסל (CSV)", tools.drafts_csv(), file_name="purchase_order_drafts.csv",
+                           mime="text/csv", type="primary", on_click="ignore", key="drafts_dl")
         html_block(f'<div class="sc-grid drafts">{cards}</div>')
         with st.expander("📋 תצוגת טבלה"):
             table = drafts.assign(created=pd.to_datetime(drafts["created"]).dt.strftime("%d.%m.%Y"),

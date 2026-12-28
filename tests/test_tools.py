@@ -1,3 +1,4 @@
+import csv
 import sys
 from pathlib import Path
 
@@ -151,3 +152,15 @@ def test_percent_split_defaults_and_single_criterion():
     assert tools.percent_split(d) == {"price": 40, "on_time": 30, "quality": 20, "lead_time": 10}
     one = {"price": 0.0, "on_time": 1.0, "quality": 0.0, "lead_time": 0.0}
     assert tools.percent_split(one) == {"price": 0, "on_time": 100, "quality": 0, "lead_time": 0}
+
+
+def test_drafts_csv_opens_in_excel(tmp_data):
+    assert len(tools.drafts_csv().decode("utf-8-sig").splitlines()) == 1        # no drafts: header only
+    tools.draft_purchase_order("S01", "P-200", 1500, 'מקום 1, ציון "0.842"')
+    tools.draft_purchase_order("S01", "P-200", 500, "=1+1")
+    raw = tools.drafts_csv()
+    assert raw.startswith(b"\xef\xbb\xbf")                                      # BOM
+    rows = list(csv.reader(raw.decode("utf-8-sig").splitlines()))
+    assert rows[1] == ["DRAFT-0001", "01/12/2026", "S01", "Alpha Components", "P-200", "1500", 'מקום 1, ציון "0.842"']
+    assert rows[2][-1] == "'=1+1"
+    assert "drafts_csv" not in tools.FUNCTIONS                                  # the model cannot call it

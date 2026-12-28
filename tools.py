@@ -6,6 +6,7 @@ not in the model.
 """
 import csv
 import difflib
+import io
 import math
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -260,6 +261,23 @@ def draft_purchase_order(supplier_id: str, item: str, qty: int, reason: str,
         wr.writerow([draft_id, TODAY.isoformat(), sid, item, qty, reason])
     return {"status": "draft created", "draft_id": draft_id, "supplier_id": sid,
             "item": item, "qty": qty}
+
+
+def drafts_csv() -> bytes:
+    """The saved drafts as a CSV file for Excel: Hebrew headers, supplier names, and a UTF-8 BOM
+    (without it Excel shows Hebrew as gibberish). Not an agent tool: the app's download button uses it."""
+    names, out = _supplier_names(), io.StringIO()
+    wr = csv.writer(out)
+    wr.writerow(["מספר טיוטה", "נוצרה", "קוד ספק", "ספק", "פריט", "כמות", "נימוק"])
+    path = DATA / "purchase_orders.csv"
+    for r in _read("purchase_orders.csv") if path.exists() else []:
+        created = _parse_date(r["created"])
+        reason = r["reason"] or ""
+        if reason.startswith(("=", "+", "-", "@")):     # free text must not run as an Excel formula
+            reason = "'" + reason
+        wr.writerow([r["draft_id"], f"{created:%d/%m/%Y}" if created else r["created"], r["supplier_id"],
+                     names.get(r["supplier_id"], ""), r["item"], r["qty"], reason])
+    return out.getvalue().encode("utf-8-sig")
 
 
 FUNCTIONS = {f.__name__: f for f in
