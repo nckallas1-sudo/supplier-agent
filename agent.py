@@ -131,6 +131,21 @@ def strip_currency(text: str) -> str:
     return re.sub(rf"{_CUR}{_SP}((?:\*\*)?\d)", r"\1", text)
 
 
+_THIN = "\u00a0\u2002-\u200a\u202f"  # special spaces (non-breaking, narrow, thin) that models put in numbers
+
+
+def tidy_spaces(text: str) -> str:
+    """Models write "5 885", "95 %" and "21 November" with narrow special spaces, which look broken
+    in the Hebrew page. A thousands separator becomes a comma, other special spaces become regular ones.
+
+    Joins digits only across a special space, in groups of exactly three, and never after a code
+    such as P-200 or S07, a decimal or a date, so separate numbers stay separate."""
+    text = re.sub(rf"(?<![\w.,/])(?<![A-Za-z][-\u2011])[1-9]\d{{0,2}}(?:[{_THIN}]\d{{3}})+(?![\w/]|[.,]\d{{3}})",
+                  lambda m: re.sub(rf"[{_THIN}]", ",", m.group()), text)
+    text = re.sub(rf"(\d)[ {_THIN}]+%", r"\1%", text)
+    return re.sub(rf"[{_THIN}]", " ", text)
+
+
 def extra_params(model_key: str | None = None) -> dict:
     """Optional provider-specific request params from models.json ("extra_params"),
     e.g. reasoning_effort for Gemini. Empty dict if the model has none."""
@@ -167,14 +182,17 @@ def run_agent(question: str, history: list | None = None, model_key: str | None 
                 msg = client.chat.completions.create(model=model, messages=messages, tools=TOOLS,
                                                      temperature=0).choices[0].message
             if not msg.tool_calls:
-                return {"answer": strip_currency(msg.content or ""), "steps": steps, "pending_action": pending,
+                return {"answer": tidy_spaces(strip_currency(msg.content or "")), "steps": steps, "pending_action": pending,
                         "requests": requests, "error": None}
             messages.append({"role": "assistant", "content": msg.content,
                              "tool_calls": [tc.model_dump() for tc in msg.tool_calls]})
             for call in msg.tool_calls:
                 name, raw = call.function.name, call.function.arguments
                 if name in WRITE_TOOLS:
-                    pending = {"tool": name, "args": json.loads(raw or "{}")}
+                    args = json.loads(raw or "{}")
+                    if isinstance(args.get("reason"), str):  # shown to the user and saved in the draft
+                        args["reason"] = tidy_spaces(args["reason"])
+                    pending = {"tool": name, "args": args}
                     result = {"status": "waiting for user approval"}
                 else:
                     result = call_tool(name, raw)

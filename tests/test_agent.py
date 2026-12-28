@@ -171,3 +171,29 @@ def test_answer_has_no_invented_currency():
 def test_fallback_model(monkeypatch, error, failed, has_key, offered):
     monkeypatch.setenv("GROQ_API_KEY", "x") if has_key else monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert agent.fallback_model(error, failed) == ("groq-gpt-oss-120b" if offered else None)
+
+
+@pytest.mark.parametrize("raw, clean", [
+    ("סה״כ:\u202f5\u202f885", "סה״כ: 5,885"),
+    ("**3\u202f616** PPM", "**3,616** PPM"),
+    ("של\u202f1\u202f000\u202fיחידות", "של 1,000 יחידות"),
+    ("ל-1\u2009000 או 1\u00a0234\u00a0567.50", "ל-1,000 או 1,234,567.50"),
+    ("21\u202fנובמבר\u202f2026", "21 נובמבר 2026"),
+    ("95\u202f% ו-83.5 %", "95% ו-83.5%"),
+    ("P-200\u202f500, P\u2011200\u202f500, S07\u202f500", "P-200 500, P\u2011200 500, S07 500"),  # codes
+    ("1.1.2027\u202f500 יחידות", "1.1.2027 500 יחידות"),                                       # date
+    ("[0.835\u202f–\u202f0.986] 11.77\u202f885", "[0.835 – 0.986] 11.77 885"),                   # decimals
+    ("40\u202f12 | 5 885", "40 12 | 5 885"),                             # not a group of 3; regular space
+])
+def test_tidy_spaces(raw, clean):
+    assert agent.tidy_spaces(raw) == clean
+
+
+def test_answer_and_draft_reason_have_tidy_numbers():
+    client = FakeClient([
+        NS(content=None, tool_calls=[tool_call("draft_purchase_order",
+           {"supplier_id": "S01", "item": "P-200", "qty": 500, "reason": "3\u202f616 PPM"})]),
+        NS(content="סה״כ 5\u202f885\u202f₪", tool_calls=None)])
+    out = agent.run_agent("q", client=client, model="fake")
+    assert out["answer"] == "סה״כ 5,885"
+    assert out["pending_action"]["args"]["reason"] == "3,616 PPM"
