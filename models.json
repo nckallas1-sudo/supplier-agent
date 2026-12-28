@@ -14,9 +14,9 @@
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
       "model": "gemini-3.8-flash",
       "api_key_env": "GEMINI_API_KEY",
-      "timeout": 150,
+      "timeout": 90,
       "max_retries": 0,
-      "note_he": "Gemini בשכבה החינמית איטי: כ-20 עד 60 שניות לכל צעד, שאלת המלצה יכולה לקחת עד כ-3 דקות",
+      "note_he": "Gemini בשכבה החינמית איטי: כ-20 עד 70 שניות לכל צעד. אם צעד לא נענה תוך 90 שניות, אפשר יהיה לעבור ל-Groq בלחיצה",
       "extra_params": {
         "reasoning_effort": "low"
       }
