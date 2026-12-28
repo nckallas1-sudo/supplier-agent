@@ -130,3 +130,24 @@ def test_draft_ids_are_sequential(tmp_data):
     assert (a["draft_id"], b["draft_id"]) == ("DRAFT-0001", "DRAFT-0002")
     lines = (tmp_data / "purchase_orders.csv").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3 and lines[0].startswith("draft_id")
+
+
+# ---------- percent_split (display of the wizard weights) ----------
+
+def test_percent_split_always_sums_to_100():
+    steps = [i / 20 for i in range(0, 21, 4)] + [0.05, 0.55]
+    for p in steps:
+        for o in steps:
+            for q in steps:
+                for t in steps:
+                    w = {"price": p, "on_time": o, "quality": q, "lead_time": t}
+                    pct = tools.percent_split(w)
+                    assert sum(pct.values()) == (100 if any(w.values()) else 0)
+                    assert all(abs(pct[c] - 100 * w[c] / sum(w.values())) < 1 for c in w if any(w.values()))
+
+
+def test_percent_split_defaults_and_single_criterion():
+    d = {"price": 0.4, "on_time": 0.3, "quality": 0.2, "lead_time": 0.1}
+    assert tools.percent_split(d) == {"price": 40, "on_time": 30, "quality": 20, "lead_time": 10}
+    one = {"price": 0.0, "on_time": 1.0, "quality": 0.0, "lead_time": 0.0}
+    assert tools.percent_split(one) == {"price": 0, "on_time": 100, "quality": 0, "lead_time": 0}

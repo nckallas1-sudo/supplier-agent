@@ -142,6 +142,22 @@ def get_quotes(item: str, qty: int, need_by: str) -> dict:
             "valid": valid, "rejected": rejected}
 
 
+def percent_split(weights: dict) -> dict:
+    """Weights as whole percentages that add up to exactly 100 (largest remainder). Display only.
+
+    All-zero weights give all zeros.
+    """
+    total = sum(weights.values())
+    if total <= 0:
+        return {c: 0 for c in weights}
+    exact = {c: 100 * v / total for c, v in weights.items()}
+    pct = {c: int(x + 1e-9) for c, x in exact.items()}
+    by_remainder = sorted(exact, key=lambda c: pct[c] - exact[c])
+    for c in by_remainder[:100 - sum(pct.values())]:
+        pct[c] += 1
+    return pct
+
+
 def rank_suppliers(item: str, qty: int, need_by: str, weights: dict | None = None) -> dict:
     """Filter by must-haves, then weighted score S_i = sum_j w_j * s_ij (each s_ij in [0,1])."""
     weights = weights or {"price": 0.4, "on_time": 0.3, "quality": 0.2, "lead_time": 0.1}

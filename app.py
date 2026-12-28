@@ -39,7 +39,8 @@ st.markdown("<style>" + (Path(__file__).parent / "ui" / "style.css").read_text(e
             unsafe_allow_html=True)
 # מחוונים: Streamlit ממקם את העיגול לפי שפת הדפדפן (בעברית 0 מימין), אבל את הפס הצבוע תמיד משמאל,
 # ואת התוויות 0/1 לפי כיוון העמוד. בלי התיקון, בדפדפן בעברית 0.40 נראה כמו 0.60.
-if (st.context.locale or "").split("-")[0].lower() in {"he", "iw", "ar", "fa", "ur", "yi"}:
+SLIDER_RTL = (st.context.locale or "").split("-")[0].lower() in {"he", "iw", "ar", "fa", "ur", "yi"}
+if SLIDER_RTL:
     slider_css = '.stSlider [role="group"] > div > div:first-child { scale: -1 1; }'  # הפס מימין לשמאל
 else:
     slider_css = '.stSlider [role="group"] { direction: ltr; }'  # הכול משמאל לימין
@@ -99,6 +100,15 @@ ss.setdefault("pending", None)      # פעולה של הסוכן שממתינה 
 ss.setdefault("queued", None)       # שאלה מכפתור דוגמה
 ss.setdefault("wiz_pending", None)  # טיוטה מהאשף שממתינה לאישור
 ss.setdefault("wiz_result", None)   # תוצאת יצירת הטיוטה מהאשף
+
+
+for _c, _w in DEFAULT_W.items():
+    ss.setdefault(f"w_{_c}", _w)    # ערכי המחוונים באשף
+
+
+def reset_weights():
+    for c, w in DEFAULT_W.items():
+        ss[f"w_{c}"] = w
 
 
 def reset_chat():
@@ -293,20 +303,29 @@ with tab_wiz:
 
     with st.container(border=True, key="step2"):
         html_block('<div class="step-h"><span>2</span><b>מה הכי חשוב לכם?</b>'
-                   '<small>הזיזו את המחוונים. הדירוג מתעדכן מיד, והסוכן משתמש באותם משקלים.</small></div>')
-        raw_w = {}
-        for col, (c, v) in zip(st.columns(4), DEFAULT_W.items()):
+                   '<small>הזיזו את המחוונים. האחוזים תמיד מסתכמים ל-100%, והדירוג מתעדכן מיד.</small></div>')
+        raw_w = {c: ss[f"w_{c}"] for c in DEFAULT_W}
+        pct = tools.percent_split(raw_w)  # לתצוגה בלבד: אחוזים שלמים שמסתכמים בדיוק ל-100
+        # הכיתובים בקצות המחוון לפי הכיוון שלו, שתלוי בשפת הדפדפן
+        ends = "rtl" if SLIDER_RTL else "ltr"
+        for col, c in zip(st.columns(4), DEFAULT_W):
             with col, st.container(border=True, key=f"wc_{c}"):
-                html_block(f'<div class="wcard"><div class="wi">{CRITERIA_ICON[c]}</div><b>{CRITERIA_HE[c]}</b></div>')
-                raw_w[c] = st.slider(CRITERIA_HE[c], 0.0, 1.0, v, 0.05, key=f"w_{c}", label_visibility="collapsed")
+                html_block(f'<div class="wcard"><div class="wi">{CRITERIA_ICON[c]}</div><b>{CRITERIA_HE[c]}</b>'
+                           f'<div class="wpct">{pct[c]}%</div></div>')
+                st.slider(CRITERIA_HE[c], 0.0, 1.0, step=0.05, key=f"w_{c}", label_visibility="collapsed")
+                html_block(f'<div class="wends" style="direction:{ends}"><span>פחות חשוב</span><span>יותר חשוב</span></div>')
         total_w = sum(raw_w.values())
-        if total_w == 0:
-            st.error("לפחות משקל אחד חייב להיות גדול מ-0.")
-            weights = None
-        else:
-            weights = {c: round(v / total_w, 3) for c, v in raw_w.items()}
-            st.caption("אחרי נרמול (סכום 100%): "
-                       + " · ".join(f"{CRITERIA_HE[c]} {v:.0%}" for c, v in weights.items()))
+        weights = {c: round(v / total_w, 3) for c, v in raw_w.items()} if total_w else None
+        c_sum, c_reset = st.columns([3.4, 1], vertical_alignment="center")
+        with c_sum:
+            if weights is None:
+                st.error("לפחות משקל אחד חייב להיות גדול מ-0.")
+            else:
+                segs = "".join(f'<div class="ws-{c}" style="width:{p}%" title="{CRITERIA_HE[c]} {p}%">'
+                               f'{CRITERIA_ICON[c] if p >= 5 else ""}</div>' for c, p in pct.items() if p)
+                html_block(f'<div class="wsum"><b>סכום המשקלים: {sum(pct.values())}% ✓</b>'
+                           f'<div class="wbar">{segs}</div></div>')
+        c_reset.button("↺ חזרה לברירת המחדל", on_click=reset_weights, width="stretch", key="w_reset")
 
     result = tools.rank_suppliers(item, int(qty), need_by.isoformat(), weights) if weights else None
     ranking = result.get("ranking", []) if result and "error" not in result else []
