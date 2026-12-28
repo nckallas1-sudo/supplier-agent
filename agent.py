@@ -146,6 +146,53 @@ def tidy_spaces(text: str) -> str:
     return re.sub(rf"[{_THIN}]", " ", text)
 
 
+def _cells(line: str) -> list[str]:
+    line = line.strip()
+    line = line[1:] if line.startswith("|") else line
+    line = line[:-1] if line.endswith("|") and not line.endswith("\\|") else line
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line)]
+
+
+def drop_empty_columns(text: str) -> str:
+    """Removes markdown-table columns whose body cells are all blank. Models sometimes write a header
+    ("PPM", "note") and put its data in another column. One filled cell keeps the column."""
+    lines, out, i = text.split("\n"), [], 0
+    while i < len(lines):
+        is_table = "|" in lines[i] and i + 1 < len(lines) and "|" in lines[i + 1] \
+            and all(re.fullmatch(r":?-+:?", c) for c in _cells(lines[i + 1]))
+        if not is_table:
+            out.append(lines[i])
+            i += 1
+            continue
+        end = i + 2
+        while end < len(lines) and "|" in lines[end]:
+            end += 1
+        rows, n = [_cells(x) for x in lines[i:end]], len(_cells(lines[i]))
+        rows = [(r + [""] * n)[:n] for r in rows]      # a short row means blank cells
+        keep = [c for c in range(n) if any(r[c] for r in rows[2:])]
+        if keep and len(keep) < n:
+            out += ["| " + " | ".join(r[c] for c in keep) + " |" for r in rows]
+        else:
+            out += lines[i:end]
+        i = end
+    return "\n".join(out)
+
+
+def format_answer(text: str) -> str:
+    """For the screen only (the stored answer stays as the model wrote it): no blank table columns,
+    a comma in thousands (not in years, codes or dates), and ranges such as [0.703 - 0.947] kept
+    left-to-right, because a right-to-left page shows them reversed."""
+    def comma(m):
+        return m.group() if len(m.group()) == 4 and m.group()[:2] in ("19", "20") else f"{int(m.group()):,}"
+
+    text = drop_empty_columns(text)
+    text = re.sub(r"(?<![\w.,/])(?<![A-Za-z0-9][-\u2011])[1-9]\d{3,6}(?![\w/]|[-\u2011]\d|,\d{3}|\.\d+\.\d)", comma, text)
+    num, dash = r"\d+(?:\.\d+)?%?", r"\s*[-\u2010-\u2015,]\s*"
+    dec = r"(?:\d+(?:\.\d+)?%|[01]\.\d+)"
+    return re.sub(rf"\[{num}{dash}{num}\]|(?<![\w.,\[]){dec}\s*[-\u2010-\u2015]\s*{dec}(?![\w\]])",
+                  "\u2066\\g<0>\u2069", text)
+
+
 def extra_params(model_key: str | None = None) -> dict:
     """Optional provider-specific request params from models.json ("extra_params"),
     e.g. reasoning_effort for Gemini. Empty dict if the model has none."""

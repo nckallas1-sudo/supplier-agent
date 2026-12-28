@@ -197,3 +197,28 @@ def test_answer_and_draft_reason_have_tidy_numbers():
     out = agent.run_agent("q", client=client, model="fake")
     assert out["answer"] == "סה״כ 5,885"
     assert out["pending_action"]["args"]["reason"] == "3,616 PPM"
+
+
+def test_drop_empty_columns():
+    table = ("before\n\n| ספק | בזמן | וילסון | PPM | הערה |\n|---|:---:|---|---|---|\n"
+             "| S07 | 100% | | | |\n| S04 | 87% |\n\nafter | text")
+    assert agent.drop_empty_columns(table) == (
+        "before\n\n| ספק | בזמן |\n| --- | :---: |\n| S07 | 100% |\n| S04 | 87% |\n\nafter | text")
+    one_note = "| ספק | הערה |\n|---|---|\n| S07 | מעט נתונים |\n| S04 | |"
+    dash = "| ספק | הערה |\n|---|---|\n| S07 | - |"
+    no_rows = "| ספק | הערה |\n|---|---|"
+    for t in (one_note, dash, no_rows, "no table | here\nat all"):
+        assert agent.drop_empty_columns(t) == t
+
+
+@pytest.mark.parametrize("raw, shown", [
+    ("| 6375 | PPM 20248 | ל-1000 |", "| 6,375 | PPM 20,248 | ל-1,000 |"),
+    ("**5885.50**, 14124", "**5,885.50**, 14,124"),
+    ("2026, 1.1.2027, 2027-01-01, 15/1/2027, P-2000, S1234, 0.8421, 5,885", None),   # not changed
+    ("(וילסון [0.703\u20110.947])", "(וילסון \u2066[0.703\u20110.947]\u2069)"),
+    ("[0.835 – 0.986], [83.5% – 98.6%]", "\u2066[0.835 – 0.986]\u2069, \u2066[83.5% – 98.6%]\u2069"),
+    ("בין 39%–67% או 0.391–0.671", "בין \u206639%–67%\u2069 או \u20660.391–0.671\u2069"),
+    ("עד 2027-01-01 – 500 יחידות", None),
+])
+def test_format_answer(raw, shown):
+    assert agent.format_answer(raw) == (shown or raw)

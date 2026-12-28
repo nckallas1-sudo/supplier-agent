@@ -229,7 +229,7 @@ def approval_box(key: str, a: dict) -> tuple[bool, bool]:
     with st.container(border=True, key=key):
         st.markdown("#### ✋ נדרש אישור לפני יצירת טיוטת הזמנה")
         st.markdown(f"ספק: **{a.get('supplier_id')}** · פריט: **{a.get('item')}** · "
-                    f"כמות: **{a.get('qty')}**  \nנימוק: {a.get('reason', '')}")
+                    f"כמות: **{a.get('qty')}**  \nנימוק: {agent.format_answer(str(a.get('reason', '')))}")
         b1, b2 = st.columns(2)
         ok = b1.button("✅ אשר", type="primary", width="stretch", key=f"{key}_ok")
         no = b2.button("❌ בטל", width="stretch", key=f"{key}_no")
@@ -449,7 +449,7 @@ with tab_chat:
                         st.button(f"🔄 נסו שוב עם {agent.model_label(other)}", type="primary", key="retry_other",
                                   on_click=retry_with, args=(other,))
             else:
-                st.markdown(m["content"])
+                st.markdown(agent.format_answer(m["content"]) if m["role"] == "assistant" else m["content"])
                 if m.get("model"):
                     after = f", אחרי ש-{agent.model_label(m['retry_from'])} לא ענה" if m.get("retry_from") else ""
                     st.caption(f"ענה: {agent.model_label(m['model'])}{after}")
