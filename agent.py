@@ -184,8 +184,9 @@ def fix_direction(text: str) -> str:
     num, dash = r"\d+(?:\.\d+)?%?", r"[-\u2010-\u2015]"
     dec = r"(?:\d+(?:\.\d+)?%|[01]\.\d+)"
     ltr = "|".join([
-        rf"\[{num}\s*(?:{dash}|,)\s*{num}\]",                                  # [0.703 - 0.947]
+        rf"\[{num}\s*(?:{dash}|,)\s*{num}\](?:\s*%)?",                                  # [0.703 - 0.947]
         rf"(?<![\w.,])(?<![A-Za-z0-9][-\u2011])\d{{1,4}}[-\u2011]\d{{1,2}}[-\u2011]\d{{1,4}}(?![\w\-\u2011])",  # date
+        rf"\*\*{dec}\*\*\s*{dash}\s*\*\*{dec}\*\*",                              # **39%** - **67%**
         rf"(?<![\w.,\[]){dec}\s*{dash}\s*{dec}(?![\w\]])",                      # 39% - 67%
         rf"(?<![\w.,\[])(?<![A-Za-z0-9][-\u2011]){num}[\u2010-\u2015]{num}(?![\w\-\u2010-\u2015\]])",  # 10-20
     ])
@@ -194,14 +195,17 @@ def fix_direction(text: str) -> str:
         t = m.group()
         if re.fullmatch(r"\d+[-\u2011]\d+[-\u2011]\d+", t):
             t = re.sub(r"[-\u2011]", "\u2011", t)     # a date is not split between two lines
+        if t.startswith("**"):      # one bold range: a mark right after the closing ** would break the bold
+            return "**\u2066" + t.replace("**", "") + "\u2069**"
         return f"\u2066{t}\u2069"
 
     def line(t):
+        t = re.sub(ltr, isolate, t)          # also in lines without Hebrew, e.g. a table row of numbers
         if not re.search(r"[\u0590-\u05ff]", t):
             return t
         # Latin text, punctuation and then a number: a mark keeps the number on its Hebrew side
         return re.sub(r"([A-Za-z][\w\-\u2011]*\)?\*{0,2}(?:[:,;]| [-\u2013\u2014])\*{0,2} )(?=[*\[\u2066]*\d)",
-                      "\\1\u200f", re.sub(ltr, isolate, t))
+                      "\\1\u200f", t)
 
     return "\n".join(line(t) for t in text.split("\n"))
 

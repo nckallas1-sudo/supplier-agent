@@ -223,7 +223,16 @@ def test_drop_empty_columns():
     ("אספקה תוך 10–20 ימים", "אספקה תוך \u206610–20\u2069 ימים"),
     ("על P-200, 500 יחידות", "על P-200, \u200f500 יחידות"),
     ("**Alpha (S01):** 95% בזמן", "**Alpha (S01):** \u200f95% בזמן"),
-    ("P-200, 500 units by 2027-01-01", None),                                       # no Hebrew
+    ("| S01 | [0.835 – 0.986] |", "| S01 | \u2066[0.835 – 0.986]\u2069 |"),            # a row without Hebrew
+    ("בין **83.5%** – **98.6%**", "בין **\u206683.5% – 98.6%\u2069**"),
+    ("P-200, 500 units by 1.1.2027", None),                                       # no Hebrew
 ])
 def test_format_answer(raw, shown):
     assert agent.format_answer(raw) == (shown or raw)
+
+
+@pytest.mark.parametrize("dash", ["\u202f–\u202f", " – ", "–", "\u2011", "-", ",\u202f"])
+def test_wilson_percent_range_as_the_model_writes_it(dash):
+    raw = f"הוא **[83.5\u202f%{dash}98.6\u202f%]**."
+    shown = agent.format_answer(agent.tidy_spaces(raw))
+    assert shown == f"הוא **\u2066[83.5%{dash.replace(chr(0x202f), ' ')}98.6%]\u2069**."
