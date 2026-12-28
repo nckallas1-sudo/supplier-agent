@@ -19,6 +19,11 @@
 }
 /* קוד, JSON והגרף נשארים משמאל לימין (אחרת שמות הספקים בגרף נחתכים) */
 code, pre, .stCode, [data-testid="stJson"], [data-testid="stVegaLiteChart"] { direction: ltr; text-align: left; }
+/* תאריך: יום/חודש/שנה משמאל לימין, צמוד לימין השדה (אחרת מוצג 2027/02/15) */
+.stDateInput .react-aria-DateField [role="group"] { direction: ltr; justify-content: flex-end; width: 100%; }
+/* מדדי ספק: שם ארוך יורד שורה במקום להיחתך מההתחלה */
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * { white-space: normal !important; overflow: visible; max-width: 100%; }
+[data-testid="stMetricValue"] { font-size: 1.5rem; }
 /* בטלפון הסרגל הסגור מקבל רוחב 0. בלי זה התוכן שלו "בורח" ונראה כפס על הדף */
 [data-testid="stSidebar"] { overflow: hidden; }
 html, body, .stApp, button, input, textarea, [data-testid="stMarkdownContainer"] { font-family: var(--font); }
@@ -117,6 +122,16 @@ html, body, .stApp, button, input, textarea, [data-testid="stMarkdownContainer"]
 .wcard { text-align: center; }
 .wcard .wi { font-size: 1.8rem; }
 .wcard b { display: block; }
+.wcard .wpct { font-size: 1.9rem; font-weight: 800; line-height: 1.2; color: var(--accent); }
+/* המספר הגולמי של המחוון מוסתר: מה שקובע הוא האחוז שמעליו */
+[class*="st-key-wc_"] :is([data-testid="stSliderThumbValue"], [data-testid="stSliderTickBar"]) { display: none; }
+.wends { display: flex; margin: -1.2rem 0 1rem; justify-content: space-between; color: var(--muted); font-size: .74rem; }
+.wsum { padding-bottom: 1rem; }
+.wsum b { color: var(--accent); }
+.wbar { display: flex; gap: 2px; height: 1.5rem; margin-top: .3rem; border-radius: 99px; overflow: hidden; background: var(--tabs-bg); }
+.wbar div { display: grid; place-items: center; font-size: .8rem; overflow: hidden; }
+.ws-price { background: #2f7a5b; } .ws-on_time { background: #6fa88d; }
+.ws-quality { background: #a9cdb9; } .ws-lead_time { background: #e3c9a0; }
 .podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: .8rem; align-items: end; margin: 1.2rem 0 1rem; }
 .podium > div { display: flex; flex-direction: column; }
 .podium .sc { height: 100%; border-radius: var(--radius) var(--radius) 0 0; }

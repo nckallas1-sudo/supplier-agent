@@ -1,3 +1,4 @@
+import csv
 import sys
 from pathlib import Path
 
@@ -130,3 +131,36 @@ def test_draft_ids_are_sequential(tmp_data):
     assert (a["draft_id"], b["draft_id"]) == ("DRAFT-0001", "DRAFT-0002")
     lines = (tmp_data / "purchase_orders.csv").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3 and lines[0].startswith("draft_id")
+
+
+# ---------- percent_split (display of the wizard weights) ----------
+
+def test_percent_split_always_sums_to_100():
+    steps = [i / 20 for i in range(0, 21, 4)] + [0.05, 0.55]
+    for p in steps:
+        for o in steps:
+            for q in steps:
+                for t in steps:
+                    w = {"price": p, "on_time": o, "quality": q, "lead_time": t}
+                    pct = tools.percent_split(w)
+                    assert sum(pct.values()) == (100 if any(w.values()) else 0)
+                    assert all(abs(pct[c] - 100 * w[c] / sum(w.values())) < 1 for c in w if any(w.values()))
+
+
+def test_percent_split_defaults_and_single_criterion():
+    d = {"price": 0.4, "on_time": 0.3, "quality": 0.2, "lead_time": 0.1}
+    assert tools.percent_split(d) == {"price": 40, "on_time": 30, "quality": 20, "lead_time": 10}
+    one = {"price": 0.0, "on_time": 1.0, "quality": 0.0, "lead_time": 0.0}
+    assert tools.percent_split(one) == {"price": 0, "on_time": 100, "quality": 0, "lead_time": 0}
+
+
+def test_drafts_csv_opens_in_excel(tmp_data):
+    assert len(tools.drafts_csv().decode("utf-8-sig").splitlines()) == 1        # no drafts: header only
+    tools.draft_purchase_order("S01", "P-200", 1500, 'מקום 1, ציון "0.842"')
+    tools.draft_purchase_order("S01", "P-200", 500, "=1+1")
+    raw = tools.drafts_csv()
+    assert raw.startswith(b"\xef\xbb\xbf")                                      # BOM
+    rows = list(csv.reader(raw.decode("utf-8-sig").splitlines()))
+    assert rows[1] == ["DRAFT-0001", "01/12/2026", "S01", "Alpha Components", "P-200", "1500", 'מקום 1, ציון "0.842"']
+    assert rows[2][-1] == "'=1+1"
+    assert "drafts_csv" not in tools.FUNCTIONS                                  # the model cannot call it

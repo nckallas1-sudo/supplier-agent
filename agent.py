@@ -92,6 +92,19 @@ def classify_rate_limit(e: Exception) -> str:
     return "rate_limit_daily" if ("PerDay" in text or "per day" in text.lower()) else "rate_limit"
 
 
+def model_label(model_key: str) -> str:
+    return CONFIG["models"].get(model_key, {}).get("label", model_key)
+
+
+def fallback_model(error: str, model_key: str) -> str | None:
+    """The default model, if it is worth offering after `model_key` failed: only when the provider
+    failed (429, 5xx, timeout, API error), it is not the model that failed, and its key is set."""
+    default = CONFIG["default"]
+    if not (error or "").startswith(("rate_limit", "api_error")) or model_key == default:
+        return None
+    return default if os.getenv(CONFIG["models"][default]["api_key_env"]) else None
+
+
 def call_tool(name: str, raw_args: str) -> dict:
     if name not in tools.FUNCTIONS:
         return {"error": f"unknown tool '{name}'"}
@@ -116,6 +129,96 @@ def strip_currency(text: str) -> str:
     text = re.sub(rf"{_SP}\({_SP}{_CUR}{_SP}\)", "", text)
     text = re.sub(rf"({_NUM}(?:\*\*)?){_SP}{_CUR}", r"\1", text)
     return re.sub(rf"{_CUR}{_SP}((?:\*\*)?\d)", r"\1", text)
+
+
+_THIN = "\u00a0\u2002-\u200a\u202f"  # special spaces (non-breaking, narrow, thin) that models put in numbers
+
+
+def tidy_spaces(text: str) -> str:
+    """Models write "5 885", "95 %" and "21 November" with narrow special spaces, which look broken
+    in the Hebrew page. A thousands separator becomes a comma, other special spaces become regular ones.
+
+    Joins digits only across a special space, in groups of exactly three, and never after a code
+    such as P-200 or S07, a decimal or a date, so separate numbers stay separate."""
+    text = re.sub(rf"(?<![\w.,/])(?<![A-Za-z][-\u2011])[1-9]\d{{0,2}}(?:[{_THIN}]\d{{3}})+(?![\w/]|[.,]\d{{3}})",
+                  lambda m: re.sub(rf"[{_THIN}]", ",", m.group()), text)
+    text = re.sub(rf"(\d)[ {_THIN}]+%", r"\1%", text)
+    return re.sub(rf"[{_THIN}]", " ", text)
+
+
+def _cells(line: str) -> list[str]:
+    line = line.strip()
+    line = line[1:] if line.startswith("|") else line
+    line = line[:-1] if line.endswith("|") and not line.endswith("\\|") else line
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line)]
+
+
+def drop_empty_columns(text: str) -> str:
+    """Removes markdown-table columns whose body cells are all blank. Models sometimes write a header
+    ("PPM", "note") and put its data in another column. One filled cell keeps the column."""
+    lines, out, i = text.split("\n"), [], 0
+    while i < len(lines):
+        is_table = "|" in lines[i] and i + 1 < len(lines) and "|" in lines[i + 1] \
+            and all(re.fullmatch(r":?-+:?", c) for c in _cells(lines[i + 1]))
+        if not is_table:
+            out.append(lines[i])
+            i += 1
+            continue
+        end = i + 2
+        while end < len(lines) and "|" in lines[end]:
+            end += 1
+        rows, n = [_cells(x) for x in lines[i:end]], len(_cells(lines[i]))
+        rows = [(r + [""] * n)[:n] for r in rows]      # a short row means blank cells
+        keep = [c for c in range(n) if any(r[c] for r in rows[2:])]
+        if keep and len(keep) < n:
+            out += ["| " + " | ".join(r[c] for c in keep) + " |" for r in rows]
+        else:
+            out += lines[i:end]
+        i = end
+    return "\n".join(out)
+
+
+def fix_direction(text: str) -> str:
+    """Keeps numbers readable inside right-to-left Hebrew. Without it the page shows [0.703 - 0.947],
+    10-20 (with a typographic dash) and 21-11-2026 reversed, and swaps the two sides of "P-200, 500"."""
+    num, dash = r"\d+(?:\.\d+)?%?", r"[-\u2010-\u2015]"
+    dec = r"(?:\d+(?:\.\d+)?%|[01]\.\d+)"
+    ltr = "|".join([
+        rf"\[{num}\s*(?:{dash}|,)\s*{num}\](?:\s*%)?",                                  # [0.703 - 0.947]
+        rf"(?<![\w.,])(?<![A-Za-z0-9][-\u2011])\d{{1,4}}[-\u2011]\d{{1,2}}[-\u2011]\d{{1,4}}(?![\w\-\u2011])",  # date
+        rf"\*\*{dec}\*\*\s*{dash}\s*\*\*{dec}\*\*",                              # **39%** - **67%**
+        rf"(?<![\w.,\[]){dec}\s*{dash}\s*{dec}(?![\w\]])",                      # 39% - 67%
+        rf"(?<![\w.,\[])(?<![A-Za-z0-9][-\u2011]){num}[\u2010-\u2015]{num}(?![\w\-\u2010-\u2015\]])",  # 10-20
+    ])
+
+    def isolate(m):
+        t = m.group()
+        if re.fullmatch(r"\d+[-\u2011]\d+[-\u2011]\d+", t):
+            t = re.sub(r"[-\u2011]", "\u2011", t)     # a date is not split between two lines
+        if t.startswith("**"):      # one bold range: a mark right after the closing ** would break the bold
+            return "**\u2066" + t.replace("**", "") + "\u2069**"
+        return f"\u2066{t}\u2069"
+
+    def line(t):
+        t = re.sub(ltr, isolate, t)          # also in lines without Hebrew, e.g. a table row of numbers
+        if not re.search(r"[\u0590-\u05ff]", t):
+            return t
+        # Latin text, punctuation and then a number: a mark keeps the number on its Hebrew side
+        return re.sub(r"([A-Za-z][\w\-\u2011]*\)?\*{0,2}(?:[:,;]| [-\u2013\u2014])\*{0,2} )(?=[*\[\u2066]*\d)",
+                      "\\1\u200f", t)
+
+    return "\n".join(line(t) for t in text.split("\n"))
+
+
+def format_answer(text: str) -> str:
+    """For the screen only (the stored answer stays as the model wrote it): no blank table columns,
+    a comma in thousands (not in years, codes or dates), and numbers in the right direction."""
+    def comma(m):
+        return m.group() if len(m.group()) == 4 and m.group()[:2] in ("19", "20") else f"{int(m.group()):,}"
+
+    text = drop_empty_columns(text)
+    text = re.sub(r"(?<![\w.,/])(?<![A-Za-z0-9][-\u2011])[1-9]\d{3,6}(?![\w/]|[-\u2011]\d|,\d{3}|\.\d+\.\d)", comma, text)
+    return fix_direction(text)
 
 
 def extra_params(model_key: str | None = None) -> dict:
@@ -154,14 +257,17 @@ def run_agent(question: str, history: list | None = None, model_key: str | None 
                 msg = client.chat.completions.create(model=model, messages=messages, tools=TOOLS,
                                                      temperature=0).choices[0].message
             if not msg.tool_calls:
-                return {"answer": strip_currency(msg.content or ""), "steps": steps, "pending_action": pending,
+                return {"answer": tidy_spaces(strip_currency(msg.content or "")), "steps": steps, "pending_action": pending,
                         "requests": requests, "error": None}
             messages.append({"role": "assistant", "content": msg.content,
                              "tool_calls": [tc.model_dump() for tc in msg.tool_calls]})
             for call in msg.tool_calls:
                 name, raw = call.function.name, call.function.arguments
                 if name in WRITE_TOOLS:
-                    pending = {"tool": name, "args": json.loads(raw or "{}")}
+                    args = json.loads(raw or "{}")
+                    if isinstance(args.get("reason"), str):  # shown to the user and saved in the draft
+                        args["reason"] = tidy_spaces(args["reason"])
+                    pending = {"tool": name, "args": args}
                     result = {"status": "waiting for user approval"}
                 else:
                     result = call_tool(name, raw)

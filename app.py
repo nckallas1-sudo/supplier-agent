@@ -39,7 +39,8 @@ st.markdown("<style>" + (Path(__file__).parent / "ui" / "style.css").read_text(e
             unsafe_allow_html=True)
 # מחוונים: Streamlit ממקם את העיגול לפי שפת הדפדפן (בעברית 0 מימין), אבל את הפס הצבוע תמיד משמאל,
 # ואת התוויות 0/1 לפי כיוון העמוד. בלי התיקון, בדפדפן בעברית 0.40 נראה כמו 0.60.
-if (st.context.locale or "").split("-")[0].lower() in {"he", "iw", "ar", "fa", "ur", "yi"}:
+SLIDER_RTL = (st.context.locale or "").split("-")[0].lower() in {"he", "iw", "ar", "fa", "ur", "yi"}
+if SLIDER_RTL:
     slider_css = '.stSlider [role="group"] > div > div:first-child { scale: -1 1; }'  # הפס מימין לשמאל
 else:
     slider_css = '.stSlider [role="group"] { direction: ltr; }'  # הכול משמאל לימין
@@ -53,8 +54,8 @@ MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 EXAMPLES = [
     ("🏆", "המלצה", "איזה ספק לבחור ל-500 יחידות של P-200 עד 1.1.2027?"),
     ("⏱️", "עמידה בזמנים", "מה אחוז האספקות בזמן של Alpha Components?"),
-    ("⚖️", "השוואה", "השווה בין Alpha ל-Beta על P-200, 500 יחידות עד 15.1.2027"),
-    ("🛡️", "אמינות", "איזה ספק הכי אמין בזמנים ל-P-200, 500 יחידות עד 1.1.2027?"),
+    ("⚖️", "השוואה", "השווה בין Alpha ל-Beta על 500 יחידות של P-200 עד 15.1.2027"),
+    ("🛡️", "אמינות", "איזה ספק הכי אמין בזמנים ל-500 יחידות של P-200 עד 1.1.2027?"),
     ("❓", "מחוץ לתחום", "האם Beta Industries עומדת לפשוט רגל?"),
 ]
 ERROR_MESSAGES = {
@@ -97,12 +98,31 @@ ss = st.session_state
 ss.setdefault("messages", [])       # [{"role", "content", "steps"?, "error"?}]
 ss.setdefault("pending", None)      # פעולה של הסוכן שממתינה לאישור
 ss.setdefault("queued", None)       # שאלה מכפתור דוגמה
+ss.setdefault("retry_from", None)   # המודל שנכשל, כשהשאלה נשלחת שוב למודל אחר
+ss.setdefault("model_key", agent.CONFIG["default"])
 ss.setdefault("wiz_pending", None)  # טיוטה מהאשף שממתינה לאישור
 ss.setdefault("wiz_result", None)   # תוצאת יצירת הטיוטה מהאשף
 
 
+for _c, _w in DEFAULT_W.items():
+    ss.setdefault(f"w_{_c}", _w)    # ערכי המחוונים באשף
+
+
+def reset_weights():
+    for c, w in DEFAULT_W.items():
+        ss[f"w_{c}"] = w
+
+
 def reset_chat():
-    ss.messages, ss.pending, ss.queued = [], None, None
+    ss.messages, ss.pending, ss.queued, ss.retry_from = [], None, None, None
+
+
+def retry_with(model: str):
+    """שולח שוב את השאלה האחרונה למודל אחר. השאלה והשגיאה יוצאות מהשיחה, כדי שהשאלה לא תופיע פעמיים."""
+    failed = ss.messages.pop()
+    ss.queued = ss.messages.pop()["content"]
+    ss.retry_from = failed["model"]
+    ss.model_key = model  # גם בחירת המודל בסרגל הצד מתעדכנת
 
 
 # ------------------------------------------------------------------ תצוגת תוצאות כלים
@@ -125,7 +145,8 @@ REASON_HE = [  # הכלים מחזירים סיבות באנגלית (למודל
 def reason_he(text: str) -> str:
     for pat, rep in REASON_HE:
         text = re.sub(pat, rep, text)
-    return text
+    text = re.sub(r"(\d{4})-(\d\d)-(\d\d)", r"\3.\2.\1", text)  # תאריך כמו בשאר הממשק
+    return re.sub(r"(?<![\d.])\d{4,}(?![\d.])", lambda m: f"{int(m.group()):,}", text)
 
 
 def ranking_table(result: dict) -> pd.DataFrame:
@@ -138,7 +159,7 @@ def ranking_table(result: dict) -> pd.DataFrame:
             "מחיר ליחידה": _fmt(r["unit_price"], 2), "סה\"כ": _fmt(r["total_price"], 0),
             "זמן אספקה (ימים)": _fmt(r["lead_time_days"]), "אספקות": _fmt(r["deliveries"]),
             "בזמן": f"{r['on_time_rate']:.0%}", "רווח וילסון 95%": f"{lo:.0%}–{hi:.0%}",
-            "PPM פגומים": _fmt(r["defect_ppm"]),
+            "PPM": _fmt(r["defect_ppm"]),
             **{f"ציון {CRITERIA_HE[c]}": _fmt(r["scores"][c], 3) for c in tools.CRITERIA},
             "ציון כולל": _fmt(r["total_score"], 3),
             "הערה": "⚠️ מעט נתונים" if r["low_data_warning"] else "",
@@ -204,12 +225,16 @@ def rejected_card(r: dict) -> str:
       <small>{html.escape(reasons)}</small></div>"""
 
 
+def _qty(x) -> str:
+    return f"{x:,}" if isinstance(x, int) else str(x)
+
+
 def approval_box(key: str, a: dict) -> tuple[bool, bool]:
     """מסגרת אישור לפני פעולת כתיבה. מחזירה (אושר, בוטל)."""
     with st.container(border=True, key=key):
         st.markdown("#### ✋ נדרש אישור לפני יצירת טיוטת הזמנה")
         st.markdown(f"ספק: **{a.get('supplier_id')}** · פריט: **{a.get('item')}** · "
-                    f"כמות: **{a.get('qty')}**  \nנימוק: {a.get('reason', '')}")
+                    f"כמות: **{_qty(a.get('qty'))}**  \nנימוק: {agent.format_answer(str(a.get('reason', '')))}")
         b1, b2 = st.columns(2)
         ok = b1.button("✅ אשר", type="primary", width="stretch", key=f"{key}_ok")
         no = b2.button("❌ בטל", width="stretch", key=f"{key}_no")
@@ -228,12 +253,12 @@ def show_step_results(steps: list):
                 st.dataframe(style_rejected(ranking_table(res)), hide_index=True, width="stretch")
         elif s["tool"] == "get_supplier_kpis" and isinstance(res, dict) and "error" not in res:
             lo, hi = res["on_time_wilson95"]
-            c1, c2, c3, c4 = st.columns(4)
+            c1, c2, c3, c4 = st.columns([1.8, .8, 1.2, 1])
             c1.metric("ספק", res["name"])
             c2.metric("בזמן", f"{res['on_time']}/{res['deliveries']}")
             # \u202a...\u202c: טווח משמאל לימין, אחרת בעמוד RTL הוא מוצג הפוך ("99%–84%")
             c3.metric("רווח וילסון 95%", f"\u202a{lo:.0%}–{hi:.0%}\u202c")
-            c4.metric("PPM פגומים", res["defect_ppm"] if res["defect_ppm"] is not None else "-")
+            c4.metric("PPM פגומים", _fmt(res["defect_ppm"]) or "-")
     if steps:
         with st.expander(f"🔍 צעדי הסוכן ({len(steps)} קריאות לכלים)"):
             for i, s in enumerate(steps, 1):
@@ -254,9 +279,8 @@ with st.sidebar:
         <div class="side-brand"><span class="side-logo">📦</span>
         <div><b>סוכן הערכת ספקים</b><br><small>פרויקט גמר · מודלי שפה וסוכנים</small></div></div>
     """)
-    model_keys = list(agent.CONFIG["models"])
     model_key = st.selectbox(
-        "🤖 מודל שפה", model_keys, index=model_keys.index(agent.CONFIG["default"]),
+        "🤖 מודל שפה", list(agent.CONFIG["models"]), key="model_key",
         help="החלפת מודל היא שינוי בהגדרה בלבד (models.json), בלי שינוי בקוד.",
     )
     st.button("🔄 שיחה חדשה", on_click=reset_chat, width="stretch")
@@ -293,20 +317,29 @@ with tab_wiz:
 
     with st.container(border=True, key="step2"):
         html_block('<div class="step-h"><span>2</span><b>מה הכי חשוב לכם?</b>'
-                   '<small>הזיזו את המחוונים. הדירוג מתעדכן מיד, והסוכן משתמש באותם משקלים.</small></div>')
-        raw_w = {}
-        for col, (c, v) in zip(st.columns(4), DEFAULT_W.items()):
+                   '<small>הזיזו את המחוונים. האחוזים תמיד מסתכמים ל-100%, והדירוג מתעדכן מיד.</small></div>')
+        raw_w = {c: ss[f"w_{c}"] for c in DEFAULT_W}
+        pct = tools.percent_split(raw_w)  # לתצוגה בלבד: אחוזים שלמים שמסתכמים בדיוק ל-100
+        # הכיתובים בקצות המחוון לפי הכיוון שלו, שתלוי בשפת הדפדפן
+        ends = "rtl" if SLIDER_RTL else "ltr"
+        for col, c in zip(st.columns(4), DEFAULT_W):
             with col, st.container(border=True, key=f"wc_{c}"):
-                html_block(f'<div class="wcard"><div class="wi">{CRITERIA_ICON[c]}</div><b>{CRITERIA_HE[c]}</b></div>')
-                raw_w[c] = st.slider(CRITERIA_HE[c], 0.0, 1.0, v, 0.05, key=f"w_{c}", label_visibility="collapsed")
+                html_block(f'<div class="wcard"><div class="wi">{CRITERIA_ICON[c]}</div><b>{CRITERIA_HE[c]}</b>'
+                           f'<div class="wpct">{pct[c]}%</div></div>')
+                st.slider(CRITERIA_HE[c], 0.0, 1.0, step=0.05, key=f"w_{c}", label_visibility="collapsed")
+                html_block(f'<div class="wends" style="direction:{ends}"><span>פחות חשוב</span><span>יותר חשוב</span></div>')
         total_w = sum(raw_w.values())
-        if total_w == 0:
-            st.error("לפחות משקל אחד חייב להיות גדול מ-0.")
-            weights = None
-        else:
-            weights = {c: round(v / total_w, 3) for c, v in raw_w.items()}
-            st.caption("אחרי נרמול (סכום 100%): "
-                       + " · ".join(f"{CRITERIA_HE[c]} {v:.0%}" for c, v in weights.items()))
+        weights = {c: round(v / total_w, 3) for c, v in raw_w.items()} if total_w else None
+        c_sum, c_reset = st.columns([3.4, 1], vertical_alignment="center")
+        with c_sum:
+            if weights is None:
+                st.error("לפחות משקל אחד חייב להיות גדול מ-0.")
+            else:
+                segs = "".join(f'<div class="ws-{c}" style="width:{p}%" title="{CRITERIA_HE[c]} {p}%">'
+                               f'{CRITERIA_ICON[c] if p >= 5 else ""}</div>' for c, p in pct.items() if p)
+                html_block(f'<div class="wsum"><b>סכום המשקלים: {sum(pct.values())}% ✓</b>'
+                           f'<div class="wbar">{segs}</div></div>')
+        c_reset.button("↺ חזרה לברירת המחדל", on_click=reset_weights, width="stretch", key="w_reset")
 
     result = tools.rank_suppliers(item, int(qty), need_by.isoformat(), weights) if weights else None
     ranking = result.get("ranking", []) if result and "error" not in result else []
@@ -339,7 +372,7 @@ with tab_wiz:
                 if r["low_data_warning"]:
                     lo_, hi_ = r["on_time_wilson95"]
                     st.caption(f"⚠️ {r['supplier_id']} {r['name']}: רק {r['deliveries']} אספקות, "
-                               f"רווח וילסון {lo_:.0%}–{hi_:.0%}. אין מספיק נתונים כדי לקבוע שהוא אמין.")
+                               f"רווח וילסון \u2066{lo_:.0%}–{hi_:.0%}\u2069. אין מספיק נתונים כדי לקבוע שהוא אמין.")
 
             left, right = st.columns([1.3, 1], gap="large")
             with left:
@@ -401,23 +434,31 @@ with tab_chat:
     if not ss.messages and not ss.pending:
         html_block("""
             <div class="welcome"><b>👋 שלום! אני הסוכן שעוזר לבחור ספק.</b>
-            <span>שאלו בשפה חופשית, או התחילו מאחת הדוגמאות. בכל תשובה אפשר לפתוח את "צעדי הסוכן"
-            ולראות אילו כלים הופעלו ומה הם החזירו. את משקלי הקריטריונים קובעים בלשונית "אשף בחירת ספק".</span></div>
+            <span>שאלו בשפה חופשית, או התחילו מאחת הדוגמאות. בכל תשובה אפשר לפתוח את "צעדי הסוכן" ולראות אילו כלים הופעלו ומה הם החזירו. את משקלי הקריטריונים קובעים בלשונית "אשף בחירת ספק".</span></div>
         """)
         st.markdown('<div class="examples-h">שאלות לדוגמה</div>', unsafe_allow_html=True)
         for i, (col, (icon, tag, q)) in enumerate(zip(st.columns(len(EXAMPLES)), EXAMPLES)):
             with col:
-                if st.button(f"{icon} **{tag}**\n\n{q}", width="stretch", key=f"ex_{i}"):
+                label = q.replace("-", "\u2011")  # מקף שלא נשבר, כדי ש-P-200 לא יתפצל בין שורות
+                if st.button(f"{icon} **{tag}**\n\n{label}", width="stretch", key=f"ex_{i}"):
                     ss.queued = q
 
-    for m in ss.messages:
+    for i, m in enumerate(ss.messages):
         with st.chat_message(m["role"], avatar="🧑‍💼" if m["role"] == "user" else "🤖"):
             if m.get("error"):
                 st.warning(m["content"])
                 if m.get("detail"):  # הקוד הטכני, כדי שאפשר יהיה לאבחן תקלה בלי לוג השרת
                     st.caption(f"פרטים טכניים: {m['detail'][:200]}")
+                    other = agent.fallback_model(m["detail"], m["model"])
+                    if other and i == len(ss.messages) - 1:
+                        st.button(f"🔄 נסו שוב עם {agent.model_label(other)}", type="primary", key="retry_other",
+                                  on_click=retry_with, args=(other,))
             else:
-                st.markdown(m["content"])
+                st.markdown(agent.format_answer(m["content"]) if m["role"] == "assistant"
+                            else agent.fix_direction(m["content"]))
+                if m.get("model"):
+                    after = f", אחרי ש-{agent.model_label(m['retry_from'])} לא ענה" if m.get("retry_from") else ""
+                    st.caption(f"ענה: {agent.model_label(m['model'])}{after}")
             show_step_results(m.get("steps", []))
 
     # אישור לפני פעולת כתיבה
@@ -433,7 +474,7 @@ with tab_chat:
                                     "content": f"הטיוטה לא נוצרה: {res['error']}"})
             else:
                 ss.messages.append({"role": "assistant", "content":
-                                    f"✅ נוצרה טיוטה **{res['draft_id']}**: {res['qty']} יחידות "
+                                    f"✅ נוצרה טיוטה **{res['draft_id']}**: {_qty(res['qty'])} יחידות "
                                     f"{res['item']} מספק {res['supplier_id']}. אפשר לראות אותה בלשונית \"טיוטות הזמנה\"."})
             ss.pending = None
             st.rerun()
@@ -447,7 +488,7 @@ with tab_chat:
     if question:
         ss.queued = None
         with st.chat_message("user", avatar="🧑‍💼"):
-            st.markdown(question)
+            st.markdown(agent.fix_direction(question))
         history = [{"role": m["role"], "content": m["content"]}
                    for m in ss.messages if not m.get("error")]
         ss.messages.append({"role": "user", "content": question})
@@ -466,11 +507,12 @@ with tab_chat:
                     out = {"answer": "", "steps": [], "pending_action": None, "error": str(e)}
         if out.get("error"):
             ss.messages.append({"role": "assistant", "error": True, "steps": out.get("steps", []),
-                                "content": friendly_error(out["error"]), "detail": out["error"]})
+                                "content": friendly_error(out["error"]), "detail": out["error"], "model": model_key})
         else:
             ss.messages.append({"role": "assistant", "content": out["answer"] or "(אין תשובה)",
-                                "steps": out.get("steps", [])})
+                                "steps": out.get("steps", []), "model": model_key, "retry_from": ss.retry_from})
             ss.pending = out.get("pending_action")
+        ss.retry_from = None
         st.rerun()
 
 
@@ -488,11 +530,15 @@ with tab_drafts:
               <span class="dr-st">טיוטה</span></div>
             <div class="sc-stats"><div><small>ספק</small><b>{html.escape(names.get(r['supplier_id'], str(r['supplier_id'])))}</b></div>
               <div><small>פריט</small><b>{html.escape(str(r['item']))}</b></div><div><small>כמות</small><b>{int(r['qty']):,}</b></div></div>
-            <small class="dr-reason">💬 {html.escape(str(r.get('reason', '')))}</small></div>
+            <small class="dr-reason">💬 {html.escape(agent.format_answer(str(r.get('reason', ''))))}</small></div>
         """ for _, r in drafts.iloc[::-1].iterrows())  # החדשה ראשונה
+        st.download_button("⬇️ הורדה לאקסל (CSV)", tools.drafts_csv(), file_name="purchase_order_drafts.csv",
+                           mime="text/csv", type="primary", on_click="ignore", key="drafts_dl")
         html_block(f'<div class="sc-grid drafts">{cards}</div>')
         with st.expander("📋 תצוגת טבלה"):
-            st.dataframe(drafts.rename(columns={"draft_id": "מספר טיוטה", "created": "נוצרה", "supplier_id": "ספק",
+            table = drafts.assign(created=pd.to_datetime(drafts["created"]).dt.strftime("%d.%m.%Y"),
+                                  qty=drafts["qty"].map("{:,}".format))
+            st.dataframe(table.rename(columns={"draft_id": "מספר טיוטה", "created": "נוצרה", "supplier_id": "ספק",
                                                 "item": "פריט", "qty": "כמות", "reason": "נימוק"}),
                          hide_index=True, width="stretch")
     else:
