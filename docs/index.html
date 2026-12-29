@@ -75,11 +75,12 @@
     figcaption { text-align: center; color: var(--muted); font-size: .92rem; margin-top: .5rem; }
 
     /* ארכיטקטורה */
-    .flow { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; margin-bottom: 1.2rem; }
+    .flow { display: grid; grid-template-columns: repeat(3, auto 1.6rem) auto; justify-content: center; align-items: center; gap: .5rem; margin-bottom: 1.2rem; }
     .flow .node { background: var(--soft-bg); border: 1px solid var(--card-border); border-radius: 14px;
       padding: .5rem 1rem; font-weight: 600; text-align: center; }
     .flow .node small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
-    .flow .arr { color: var(--accent); font-size: 1.3rem; font-weight: 800; }
+    .flow .arr { color: var(--accent); font-size: 1.3rem; font-weight: 800; text-align: center; }
+    .flow .under { grid-column: 5; }
 
     table { width: 100%; border-collapse: collapse; font-size: .95rem; }
     th, td { text-align: right; padding: .6rem .7rem; border-bottom: 1px solid var(--card-border); vertical-align: top; }
@@ -101,6 +102,10 @@
       body { font-size: 16px; }
       .shots { grid-template-columns: 1fr; }
       .card { padding: 1.1rem; }
+      /* phone: user, UI and loop stacked; model and data sit beside the loop and the tools */
+      .flow { grid-template-columns: auto 1.6rem auto; }
+      .flow .stack, .flow .under { grid-column: 1; }
+      .flow .arr.stack { transform: rotate(90deg); }
     }
   </style>
 </head>
@@ -175,13 +180,13 @@
   <section id="architecture">
     <h2>איך הכלי בנוי</h2>
     <div class="card">
-      <div class="flow" aria-label="זרימה: משתמש, ממשק, לולאת סוכן, מודל, כלים, נתונים">
-        <div class="node">👤 משתמש</div><span class="arr">←</span>
-        <div class="node">ממשק<small>Streamlit</small></div><span class="arr">←</span>
-        <div class="node">לולאת הסוכן<small>agent.py</small></div><span class="arr">⇄</span>
+      <div class="flow" role="group" aria-label="זרימה דו-כיוונית: משתמש, ממשק, לולאת הסוכן. הלולאה מחוברת למודל השפה ולכלים, והכלים מחוברים לנתונים">
+        <div class="node stack">👤 משתמש</div><span class="arr stack">⇄</span>
+        <div class="node stack">ממשק<small>Streamlit</small></div><span class="arr stack">⇄</span>
+        <div class="node stack">לולאת הסוכן<small>agent.py</small></div><span class="arr">⇄</span>
         <div class="node">מודל שפה<small>Groq / Gemini</small></div>
-        <span class="arr">⇄</span>
-        <div class="node">4 כלים<small>tools.py</small></div><span class="arr">←</span>
+        <span class="arr under">⇅</span>
+        <div class="node under">4 כלים<small>tools.py</small></div><span class="arr">⇄</span>
         <div class="node">נתונים<small>3 קובצי CSV</small></div>
       </div>
       <ul class="clean">
